@@ -641,12 +641,15 @@ livraison — enregistré dès maintenant (`commande_acomptes`,
 `supabase-commande-acomptes-migration.sql` : `commande_id`, `business_id`,
 `montant`, `mode_paiement`, `date_versement`, `statut` `'verse'` ou
 `'rembourse'`, RLS identique aux autres tables rattachées directement à
-`business_id`). **Reste à payer = total de la commande (même règle que
-`ResumeCommandeTotaux.js`/`Receipt.js` ci-dessous — articles + livraison,
-ou seulement la livraison si `paye_totalite`) − somme des acomptes au
-statut `'verse'`** (`totalAcompteVerse()`/`resteAPayerCommande()`,
+`business_id`). **Reste à payer = total des ARTICLES uniquement
+(`commandes.ca`, jamais `ca + livraison_frais`) − somme des acomptes au
+statut `'verse'`** (`totalAcompteVerse()`/`resteAPayerArticles()`,
 `app/(app)/commandes/[id]/page.js`) — jamais une colonne stockée, toujours
-recalculé à partir des lignes réellement présentes.
+recalculé à partir des lignes réellement présentes. Les frais de
+livraison restent toujours dus à la livraison, jamais avançables par un
+acompte — voir « Correctif : frais de livraison jamais mêlés à un
+acompte » plus bas pour le détail de cette règle et du bug qu'elle
+corrige.
 
 ### Refonte : acompte et paiement complet mutuellement exclusifs
 
@@ -658,8 +661,11 @@ désormais clairement deux chemins qui ne se recouvrent jamais.
 (inchangée) : une case **« Acompte »**, décochée par défaut.
 
 - **Cochée** : affiche « Montant de l'acompte » (validé : supérieur à 0
-  et strictement inférieur au total, sinon `nouvelle.acompteMontantInvalide`
-  bloque l'enregistrement) et « Mode de paiement » de l'acompte (Mobile
+  et au plus égal au total des **articles** — jamais articles + livraison,
+  voir le correctif plus bas —, sinon `nouvelle.acompteMontantInvalide`
+  bloque l'enregistrement ; un montant égal au total des articles les
+  solde dès la création, ce n'est pas une erreur) et « Mode de paiement »
+  de l'acompte (Mobile
   Money ou Espèces) — **et masque entièrement** la section Paiement du bas
   : une commande avec acompte n'a pas de mode de paiement propre
   (`paiement_mode` retombe sur sa valeur par défaut, affichée « Espèces »,
@@ -711,11 +717,13 @@ immédiate des lignes existantes, strict pour toute nouvelle insertion.
 **« Solder la commande »** (`app/(app)/commandes/[id]/page.js`,
 `solderCommande()`) : un seul bouton, à côté du reste à payer dans le
 détail d'une commande avec acompte — jamais de bouton « Encaisser le
-solde » séparé. Enregistre le reste à payer comme un dernier acompte
-(daté d'aujourd'hui, mode de paiement repris du dernier acompte déjà
-versé — aucune saisie), sauf s'il est déjà à 0 (plusieurs acomptes
-peuvent avoir déjà tout couvert sans jamais avoir été explicitement
-soldés), puis passe `commandes.solde` à `true`. **Le bouton « Livré » ne
+solde » séparé. Enregistre le reste à payer **des articles uniquement**
+comme un dernier acompte (daté d'aujourd'hui, mode de paiement repris du
+dernier acompte déjà versé — aucune saisie ; jamais les frais de
+livraison, qui restent dus à la livraison), sauf s'il est déjà à 0
+(plusieurs acomptes peuvent avoir déjà couvert tous les articles sans
+jamais avoir été explicitement soldés), puis passe `commandes.solde` à
+`true`. **Le bouton « Livré » ne
 se débloque que via ce `solde` persisté**, jamais en recalculant le reste
 à payer en direct (`marquerLivree()` vérifie `totalAcompteVerse(commande)
 > 0 && !commande.solde`) — une commande reste bloquée tant que la
@@ -728,11 +736,12 @@ par ailleurs, masqué dès que `paye_totalite` ou `solde`.
 en totalité disparaît entièrement de la modale de modification dès que la
 commande a déjà un acompte versé (seuls Ajouter un acompte/Solder la
 commande, hors de cette modale, font encore évoluer ce qui est dû) ; et
-le total ne peut pas devenir inférieur aux acomptes déjà versés
-(`commandes.editTotalInferieurAcomptesError`, vérifié dans
-`validerEdition()` avant tout enregistrement) — sinon le reste à payer
-masquerait silencieusement un total réduit en dessous de ce qui est déjà
-encaissé. Le total étant recalculé à partir des lignes réellement
+le total **des articles** ne peut pas devenir inférieur aux acomptes déjà
+versés (`commandes.editTotalInferieurAcomptesError`, vérifié dans
+`validerEdition()` avant tout enregistrement — comparaison sur `ca` seul,
+jamais `ca + livraison_frais`) — sinon le reste à payer masquerait
+silencieusement un total réduit en dessous de ce qui est déjà encaissé.
+Le total étant recalculé à partir des lignes réellement
 présentes, changer les articles d'une commande avec acompte recalcule
 d'emblée sa réservation de stock théorique (même mécanisme que ci-dessous,
 rien de spécifique à coder).
@@ -812,17 +821,72 @@ l'autre.
 calculée par l'appelant — `app/(app)/nouvelle/page.js`,
 `app/(app)/commandes/[id]/page.js` — jamais recalculée par
 `components/Receipt.js` lui-même, qui ne connaît la commande que par ce
-qu'on lui transmet), une ligne « Acompte versé » s'ajoute et la ligne
-finale devient « Reste à payer » plutôt que « Total (à payer) » —
-aperçu écran et impression/PDF, à l'intérieur du même bloc totaux déjà
-protégé par `break-inside: avoid` (`.sb-receipt-print-totals`, voir plus
-bas « Confirmation de commande »), donc jamais coupé entre deux pages.
-Le badge « Déjà payé » (désormais piloté par `paye_totalite`, voir
-section suivante) reste géré séparément : les deux mécanismes
-s'additionnent simplement si jamais combinés (reste à payer = total dû
-après « Payé en totalité », moins les acomptes) — en pratique jamais
-combinés depuis cette refonte, `paye_totalite` et un acompte étant
-mutuellement exclusifs à la création comme à la modification.
+qu'on lui transmet), deux lignes s'ajoutent dans cet ordre : « Acompte
+versé » (négatif) puis **« Reste à payer (articles) »** — jamais mêlée aux
+frais de livraison, voir le correctif ci-dessous. La ligne « Frais de
+livraison (à payer à la livraison) » suit, seulement si
+`commande.livraison_frais > 0` (absente pour une récupération en
+boutique), puis la ligne finale **« Total à payer à la livraison » =
+reste à payer des articles + frais de livraison**. Aperçu écran et
+impression/PDF, à l'intérieur du même bloc totaux déjà protégé par
+`break-inside: avoid` (`.sb-receipt-print-totals`, voir plus bas
+« Confirmation de commande »), donc jamais coupé entre deux pages. Le
+badge « Déjà payé » (désormais piloté par `paye_totalite`, voir section
+suivante) reste géré séparément et inchangé : `paye_totalite` et un
+acompte étant mutuellement exclusifs à la création comme à la
+modification, les deux lignes « Acompte versé »/« Reste à payer
+(articles) » ne s'affichent jamais pour une commande payée en totalité —
+seule la ligne finale s'y affiche, à 0 + les frais de livraison éventuels.
+
+### Correctif : frais de livraison jamais mêlés à un acompte
+
+Un acompte ne porte **que** sur le total des articles — les frais de
+livraison restent toujours dus à la livraison, jamais avançables par un
+acompte, quel que soit l'écran. Avant ce correctif, le reste à payer
+(`resteAPayerCommande()`, `app/(app)/commandes/[id]/page.js`) et le
+plafond de saisie d'un acompte (`totalDuSansAcompte`,
+`app/(app)/nouvelle/page.js`) étaient calculés sur `commandes.ca +
+commandes.livraison_frais` : un acompte pouvait donc, sans qu'aucun écran
+ne le signale, couvrir par erreur une partie des frais de livraison —
+et « Solder la commande » pouvait enregistrer un acompte supplémentaire
+correspondant en réalité aux seuls frais restants, contaminant
+`commande_acomptes` d'un montant qui n'était pas un acompte sur les
+articles.
+
+**Corrigé partout où ce calcul intervenait** (`resteAPayerArticles()`
+remplace `resteAPayerCommande()`/`totalDuCommande()` —
+`app/(app)/commandes/[id]/page.js` ; plafond de saisie basé sur `totalCa`
+seul — `app/(app)/nouvelle/page.js` ; totaux de `components/Receipt.js`,
+voir ci-dessus) : le reste à payer, le plafond de saisie d'un acompte (« Ajouter
+un acompte » et à la création), le message d'erreur
+(`nouvelle.acompteMontantInvalide`/`commandes.acompteMontantDepasseArticles`)
+et la comparaison de `validerEdition()` (le total des articles ne peut
+pas devenir inférieur aux acomptes déjà versés) ne portent désormais plus
+que sur `commandes.ca`. **Un acompte égal au reste à payer des articles
+solde désormais les articles** (montant autorisé jusqu'à l'égalité, pas
+seulement strictement inférieur comme avant) : le bouton « Livré » se
+débloque alors normalement via « Solder la commande » (mécanisme
+persistant inchangé, voir plus haut), les frais de livraison restant dus
+à la livraison comme dans n'importe quelle autre commande. La ligne
+« Acomptes en attente de livraison » de la Trésorerie n'a nécessité aucun
+changement de code : elle ne somme déjà que `commande_acomptes.montant`,
+qui ne contenait de frais que par l'effet indirect du bug ci-dessus,
+désormais impossible.
+
+**Renfort côté base** (`supabase-acomptes-plafond-articles-migration.sql`,
+après `supabase-acomptes-paye-totalite-migration.sql`) :
+`trg_verifier_plafond_acompte_articles` (trigger `before insert` sur
+`commande_acomptes`, même principe que `verifier_stock_theorique_acompte`
+juste à côté) refuse toute insertion dont le cumul des acomptes `'verse'`
+dépasserait `commandes.ca`, même via un appel direct à l'API REST qui
+contournerait les deux écrans — en renfort des contrôles côté client
+ci-dessus, jamais à leur place. Cette migration ne touche jamais
+l'historique : un acompte déjà enregistré avant son exécution qui
+dépasserait déjà le total de ses articles (signe que le bug ci-dessus
+l'a laissé passer) n'est ni modifié ni signalé automatiquement — une
+requête de diagnostic en lecture seule, incluse en commentaire en tête de
+cette migration, permet de les repérer manuellement sans rien corriger
+d'elle-même.
 
 ## Mode de paiement vs payé en totalité : deux informations distinctes
 

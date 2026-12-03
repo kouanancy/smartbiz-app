@@ -31,19 +31,15 @@ function totalAcompteVerse(commande) {
   return (commande.commande_acomptes || []).filter((a) => a.statut === "verse").reduce((s, a) => s + a.montant, 0);
 }
 
-// Même règle que ResumeCommandeTotaux.js/components/Receipt.js (le CA est
-// déjà réglé, seuls les frais de livraison restent dus) — reprise ici pour
-// en déduire le reste à payer une fois les acomptes soustraits, sans
-// dupliquer cette règle sous une autre forme. commande.paye_totalite,
-// jamais paiement_mode (qui ne décrit que le moyen de paiement choisi, pas
-// si la commande est réglée — voir app/(app)/nouvelle/page.js).
-function totalDuCommande(commande) {
-  const totalGeneral = commande.ca + (commande.livraison_frais || 0);
-  return commande.paye_totalite ? commande.livraison_frais || 0 : totalGeneral;
-}
-
-function resteAPayerCommande(commande) {
-  return Math.max(0, totalDuCommande(commande) - totalAcompteVerse(commande));
+// Un acompte ne porte jamais sur les frais de livraison — toujours dus à
+// la livraison, jamais avançables (voir README.md, section Acomptes) —
+// donc ce reste à payer ne compte que le total des articles
+// (commande.ca), jamais commande.ca + livraison_frais. commande.paye_totalite
+// implique déjà l'absence de tout acompte (mutuellement exclusifs côté
+// app, voir app/(app)/nouvelle/page.js) : reste toujours à 0 dans ce cas.
+function resteAPayerArticles(commande) {
+  if (commande.paye_totalite) return 0;
+  return Math.max(0, commande.ca - totalAcompteVerse(commande));
 }
 
 // Mode de paiement repris pour l'acompte final de "Solder la commande" (qui
@@ -162,7 +158,7 @@ export default function CommandeDetailPage() {
     // existe déjà via le bouton désactivé plus bas (voir le rendu), répété
     // ici en garde-fou direct.
     if (totalAcompteVerse(commande) > 0 && !commande.solde) {
-      window.alert(t("commandes.livraisonBloqueeAcompte", { montant: fmt(resteAPayerCommande(commande)) }));
+      window.alert(t("commandes.livraisonBloqueeAcompte", { montant: fmt(resteAPayerArticles(commande)) }));
       return;
     }
 
@@ -218,13 +214,24 @@ export default function CommandeDetailPage() {
   async function validerAcompte() {
     const montant = Number(acompteMontant);
     if (!montant || montant <= 0) return;
+    // Plafonné au reste à payer des ARTICLES uniquement, jamais les frais
+    // de livraison (toujours dus à la livraison, jamais avançables par un
+    // acompte) — voir resteAPayerArticles() plus haut. Un montant égal au
+    // reste solde les articles, c'est le cas attendu, pas une erreur.
+    if (montant > resteAPayerArticles(commande)) {
+      setAcompteError(t("commandes.acompteMontantDepasseArticles", { montant: fmt(resteAPayerArticles(commande)) }));
+      return;
+    }
     setAcompteError("");
     setAcompteSaving(true);
     // Le trigger trg_verifier_stock_theorique_acompte (voir
     // supabase-commande-acomptes-migration.sql) refuse l'insertion si le
     // stock théorique d'un article de la commande est déjà négatif —
     // message d'erreur du trigger directement affiché, jamais recalculé
-    // côté client pour ne pas dupliquer cette vérification.
+    // côté client pour ne pas dupliquer cette vérification. Le plafond sur
+    // le total des articles, lui, est vérifié par trg_verifier_plafond_
+    // acompte_articles (voir supabase-acomptes-plafond-articles-migration.sql),
+    // en renfort de la vérification client ci-dessus.
     const { error } = await supabase.from("commande_acomptes").insert({
       commande_id: commande.id,
       business_id: business.id,
@@ -251,7 +258,7 @@ export default function CommandeDetailPage() {
     setSolderError("");
     setSolderSaving(true);
     try {
-      const reste = resteAPayerCommande(commande);
+      const reste = resteAPayerArticles(commande);
       if (reste > 0) {
         const { error: acompteError } = await supabase.from("commande_acomptes").insert({
           commande_id: commande.id,
@@ -361,12 +368,13 @@ export default function CommandeDetailPage() {
     const marge = fullLignes.reduce((s, l) => s + (l.prix_vente - l.prix_achat - l.frais_annexes) * l.quantite, 0);
     const acompteExistant = totalAcompteVerse(commande) > 0;
 
-    // Le total ne peut pas devenir inférieur aux acomptes déjà versés —
-    // sinon le reste à payer deviendrait négatif, ce que
-    // resteAPayerCommande() masque déjà (Math.max(0, ...)) sans jamais
+    // Le total des articles ne peut pas devenir inférieur aux acomptes
+    // déjà versés — sinon le reste à payer deviendrait négatif, ce que
+    // resteAPayerArticles() masque déjà (Math.max(0, ...)) sans jamais
     // prévenir que le total a été réduit en dessous de ce qui est déjà
-    // encaissé.
-    if (acompteExistant && ca + editFraisLivraison < totalAcompteVerse(commande)) {
+    // encaissé. Les frais de livraison n'entrent jamais dans cette
+    // comparaison : un acompte ne porte jamais dessus.
+    if (acompteExistant && ca < totalAcompteVerse(commande)) {
       setEditError(t("commandes.editTotalInferieurAcomptesError"));
       return;
     }
@@ -436,7 +444,7 @@ export default function CommandeDetailPage() {
   const enAttente = commande.statut === "en_attente";
   const acomptes = commande.commande_acomptes || [];
   const totalAcompte = totalAcompteVerse(commande);
-  const resteAPayer = resteAPayerCommande(commande);
+  const resteAPayer = resteAPayerArticles(commande);
   const aUnAcompte = totalAcompte > 0;
   // Persisté (commandes.solde), jamais déduit du reste à payer en direct :
   // une commande n'est soldée qu'après un clic explicite sur "Solder la
@@ -787,9 +795,13 @@ export default function CommandeDetailPage() {
                 className="sb-input"
                 type="number"
                 min={1}
+                max={resteAPayerArticles(commande)}
                 value={acompteMontant}
                 onChange={(e) => setAcompteMontant(e.target.value)}
               />
+              <p style={{ fontSize: 11, color: "var(--muted)", margin: "5px 2px 0" }}>
+                {t("commandes.acompteMontantHint", { montant: fmt(resteAPayerArticles(commande)) })}
+              </p>
             </div>
             <div className="sb-field" style={{ marginBottom: 16 }}>
               <label>{t("commandes.acompteModePaiementLabel")}</label>
@@ -808,7 +820,7 @@ export default function CommandeDetailPage() {
               className="sb-btn sb-btn-primary"
               style={{ width: "100%", justifyContent: "center" }}
               onClick={validerAcompte}
-              disabled={acompteSaving || !acompteMontant || Number(acompteMontant) <= 0}
+              disabled={acompteSaving || !acompteMontant || Number(acompteMontant) <= 0 || Number(acompteMontant) > resteAPayerArticles(commande)}
             >
               <Banknote size={14} /> {acompteSaving ? t("commandes.saving") : t("commandes.enregistrerAcompte")}
             </button>

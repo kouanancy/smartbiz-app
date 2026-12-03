@@ -178,13 +178,15 @@ export default function NouvelleCommandePage() {
     }, 0);
   const fraisLivraison =
     typeLivraison === "livraison" ? zones.find((z) => z.zone === zoneLivraison)?.frais || 0 : 0;
-  const totalDuSansAcompte = totalCa + fraisLivraison;
-  // Supérieur à 0 et strictement inférieur au total : un montant égal ou
-  // supérieur n'est plus un acompte, c'est un paiement complet — à faire
-  // via "Payé en totalité" (acompteChecked décoché) plutôt que via un
-  // acompte qui couvrirait déjà tout.
+  // Plafonné au total des ARTICLES uniquement (totalCa), jamais totalCa +
+  // fraisLivraison : les frais de livraison restent toujours dus à la
+  // livraison, jamais avançables par un acompte (voir README.md, section
+  // Acomptes). Supérieur à 0 et au plus égal au total des articles — un
+  // montant égal solde les articles dès la création, c'est le cas
+  // attendu, pas une erreur ; un montant supérieur n'a plus de sens
+  // puisqu'il n'y a rien d'autre à avancer.
   const acompteMontantValide =
-    !acompteChecked || (Number(acompteMontant) > 0 && Number(acompteMontant) < totalDuSansAcompte);
+    !acompteChecked || (Number(acompteMontant) > 0 && Number(acompteMontant) <= totalCa);
   const peutValider =
     (lignes.length > 0 || lignesOffertes.length > 0) && !!clientId && !saving && acompteMontantValide;
 
@@ -837,7 +839,7 @@ export default function NouvelleCommandePage() {
                 className="sb-input"
                 type="number"
                 min={1}
-                max={totalDuSansAcompte - 1}
+                max={totalCa}
                 value={acompteMontant}
                 onChange={(e) => setAcompteMontant(e.target.value)}
               />
