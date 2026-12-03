@@ -15,6 +15,7 @@ import ArticleSelect from "@/components/ArticleSelect";
 import ClearableInput from "@/components/ClearableInput";
 import ImageUploadField from "@/components/ImageUploadField";
 import PrixAchatConvertible from "@/components/PrixAchatConvertible";
+import ArticleDuplicateSuggestions from "@/components/ArticleDuplicateSuggestions";
 
 const STATUT_BADGE_CLASS = { brouillon: "sb-badge-amber", validee: "sb-badge-emerald", annulee: "sb-badge-coral" };
 const LONGUEUR_NOM_IMPRESSION = 40;
@@ -42,6 +43,7 @@ export default function ReceptionDetailPage() {
   const [reception, setReception] = useState(undefined);
   const [lignes, setLignes] = useState([]);
   const [articles, setArticles] = useState([]);
+  const [tousLesArticles, setTousLesArticles] = useState([]);
   const [categories, setCategories] = useState([]);
   const [platformLogo, setPlatformLogo] = useState("");
 
@@ -56,7 +58,12 @@ export default function ReceptionDetailPage() {
   const printRef = useRef(null);
 
   async function charger() {
-    const { data: rec } = await supabase.from("receptions").select("*").eq("id", params.id).eq("business_id", business.id).maybeSingle();
+    const { data: rec } = await supabase
+      .from("receptions")
+      .select("*, commandes_fournisseurs(numero)")
+      .eq("id", params.id)
+      .eq("business_id", business.id)
+      .maybeSingle();
     setReception(rec || null);
     if (!rec) return;
     const { data: lig } = await supabase
@@ -73,17 +80,23 @@ export default function ReceptionDetailPage() {
     let active = true;
     async function load() {
       await charger();
-      const [articlesRes, categoriesRes, logoRes] = await Promise.all([
+      const [articlesRes, tousArticlesRes, categoriesRes, logoRes] = await Promise.all([
         // Un article désactivé ne peut plus figurer dans une nouvelle
         // réception (voir supabase-articles-actif-migration.sql) — exclu
         // d'entrée du choix "article existant" plus bas. Le prix de vente,
         // lui, n'a pas de sens ici : aucun filtre dessus.
         supabase.from("articles").select("id, nom, code, unite, prix_achat, image_url").eq("business_id", business.id).eq("actif", true).order("nom"),
+        // Liste complète, désactivés compris : seules les suggestions de
+        // doublon (components/ArticleDuplicateSuggestions.js) en ont besoin,
+        // pour signaler un désactivé plutôt que de le laisser silencieusement
+        // absent des suggestions pendant la saisie d'un nouvel article.
+        supabase.from("articles").select("id, nom, code, unite, image_url, stock, actif").eq("business_id", business.id).order("nom"),
         supabase.from("categories").select("*").eq("business_id", business.id).order("nom"),
         supabase.from("parametres_globaux").select("logo_url").limit(1).maybeSingle(),
       ]);
       if (!active) return;
       setArticles(articlesRes.data || []);
+      setTousLesArticles(tousArticlesRes.data || []);
       setCategories(categoriesRes.data || []);
       setPlatformLogo(logoRes.data?.logo_url || "");
     }
@@ -229,7 +242,7 @@ export default function ReceptionDetailPage() {
       window.alert(error.message);
       return;
     }
-    router.push("/achats");
+    router.push("/achats/receptions");
   }
 
   function getElementImpression() {
@@ -243,7 +256,7 @@ export default function ReceptionDetailPage() {
   if (reception === null) {
     return (
       <div>
-        <button className="sb-back-link" onClick={() => router.push("/achats")}>
+        <button className="sb-back-link" onClick={() => router.push("/achats/receptions")}>
           <ArrowLeft size={15} /> {t("achats.detailBackToList")}
         </button>
         <p className="sb-sub">{t("achats.detailNotFound")}</p>
@@ -265,7 +278,7 @@ export default function ReceptionDetailPage() {
 
   return (
     <div>
-      <button className="sb-back-link" onClick={() => router.push("/achats")}>
+      <button className="sb-back-link" onClick={() => router.push("/achats/receptions")}>
         <ArrowLeft size={15} /> {t("achats.detailBackToList")}
       </button>
 
@@ -273,6 +286,14 @@ export default function ReceptionDetailPage() {
         <div>
           <h1 className="sb-h1 sb-mono">{reception.numero}</h1>
           <p className="sb-sub">{new Date(reception.date_reception).toLocaleDateString(dateLocale(business?.langue))}</p>
+          {reception.commandes_fournisseurs && (
+            <p className="sb-sub" style={{ margin: "2px 0 0" }}>
+              {t("achats.depuisCommandeFournisseur")}{" "}
+              <Link href={`/achats/commandes/${reception.commande_fournisseur_id}`} style={{ textDecoration: "underline" }}>
+                {reception.commandes_fournisseurs.numero}
+              </Link>
+            </p>
+          )}
         </div>
         <span className={`sb-badge ${STATUT_BADGE_CLASS[reception.statut]}`} style={{ fontSize: 13, padding: "6px 12px" }}>
           {t(`achats.statut.${reception.statut}`)}
@@ -479,6 +500,13 @@ export default function ReceptionDetailPage() {
                       value={ligneForm.nom}
                       onChange={(e) => setLigneForm({ ...ligneForm, nom: e.target.value })}
                       clearLabel={t("common.clearField")}
+                    />
+                    <ArticleDuplicateSuggestions
+                      query={ligneForm.nom}
+                      articles={tousLesArticles}
+                      autresNoms={lignes.filter((l) => !l.article_id).map((l) => l.nom_nouvel_article)}
+                      onSelect={(a) => setLigneForm({ ...LIGNE_VIDE, mode: "existant", articleId: a.id, quantite: ligneForm.quantite, coutUnitaire: ligneForm.coutUnitaire, fraisAnnexes: ligneForm.fraisAnnexes })}
+                      t={t}
                     />
                   </div>
                   <div className="sb-form-grid">

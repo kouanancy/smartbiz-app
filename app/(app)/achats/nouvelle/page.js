@@ -12,8 +12,16 @@ import { t as tBase } from "@/lib/i18n";
 // seul endroit où les lignes sont ensuite ajoutées. ?article=<id> (bouton
 // "Réapprovisionner" d'une fiche article, module actif) pré-remplit une
 // première ligne pour cet article, quantité 1 par défaut, au coût d'achat
-// actuellement enregistré -- l'utilisateur ajuste ensuite librement avant
-// de valider.
+// actuellement enregistré. ?commande=<id> (bouton "Réceptionner" d'une
+// commande fournisseur, voir app/(app)/achats/commandes/[id]/page.js)
+// pré-remplit une ligne par ligne de la commande encore à recevoir
+// (quantite_commandee - quantite_recue, jamais une ligne déjà
+// entièrement reçue), nouveaux articles décrits compris -- chaque ligne
+// de réception garde commande_fournisseur_ligne_id, pour que valider_
+// reception() (supabase-commandes-fournisseurs-migration.sql) sache
+// ensuite reporter la quantité reçue sur la bonne ligne de commande.
+// Dans les deux cas l'utilisateur ajuste ensuite librement avant de
+// valider.
 export default function NouvelleReceptionPage() {
   const { business } = useAuth();
   const router = useRouter();
@@ -26,14 +34,21 @@ export default function NouvelleReceptionPage() {
     if (!business?.id || started.current) return;
     started.current = true;
     const articleId = searchParams.get("article");
+    const commandeId = searchParams.get("commande");
 
     async function creer() {
+      const { data: commandeFournisseur } = commandeId
+        ? await supabase.from("commandes_fournisseurs").select("*, fournisseurs(nom)").eq("id", commandeId).eq("business_id", business.id).maybeSingle()
+        : { data: null };
+
       const { data: reception, error } = await supabase
         .from("receptions")
         .insert({
           business_id: business.id,
-          taux_change_valeur: business.taux_change_valeur,
-          taux_change_devise: business.taux_change_devise,
+          commande_fournisseur_id: commandeFournisseur?.id || null,
+          fournisseur: commandeFournisseur?.fournisseurs?.nom || null,
+          taux_change_valeur: commandeFournisseur?.taux_change_valeur ?? business.taux_change_valeur,
+          taux_change_devise: commandeFournisseur?.taux_change_devise ?? business.taux_change_devise,
         })
         .select()
         .single();
@@ -51,6 +66,32 @@ export default function NouvelleReceptionPage() {
             quantite: 1,
             cout_unitaire: article.prix_achat,
           });
+        }
+      }
+
+      if (commandeFournisseur) {
+        const { data: lignesCf } = await supabase
+          .from("commande_fournisseur_lignes")
+          .select("*")
+          .eq("commande_fournisseur_id", commandeFournisseur.id)
+          .order("created_at", { ascending: true });
+        const aReceptionner = (lignesCf || [])
+          .map((l) => ({ ...l, restant: l.quantite_commandee - l.quantite_recue }))
+          .filter((l) => l.restant > 0);
+        if (aReceptionner.length > 0) {
+          await supabase.from("reception_lignes").insert(
+            aReceptionner.map((l) => ({
+              reception_id: reception.id,
+              commande_fournisseur_ligne_id: l.id,
+              article_id: l.article_id,
+              nom_nouvel_article: l.article_id ? null : l.nom_nouvel_article,
+              categorie_id: l.categorie_id,
+              unite: l.unite,
+              image_url: l.image_url,
+              quantite: l.restant,
+              cout_unitaire: l.cout_unitaire_prevu,
+            }))
+          );
         }
       }
 

@@ -1987,12 +1987,16 @@ restaurés aux valeurs `_avant` enregistrées à la validation, et la
 réception passe à `'annulee'`. Les articles créés par cette réception
 restent présents, à 0 de stock — jamais supprimés.
 
-**Historique** (`/achats`, pagination à 10 comme les autres listes) :
-numéro, date, fournisseur, nombre de lignes, total, statut. Le détail
-d'une réception (`/achats/<id>`) propose un export PDF A4
-(`lib/pdfExport.js`, mêmes garanties qu'ailleurs : aucun élément coupé
-entre deux pages, noms d'articles tronqués au milieu) une fois la
-réception validée ou annulée.
+**Historique** (`/achats/receptions` — la carte « Achats et
+approvisionnement » elle-même, `/achats`, affiche désormais trois volets :
+Commandes fournisseurs, Réceptions, Fournisseurs, voir la section
+suivante — pagination à 10 comme les autres listes) : numéro, date,
+fournisseur, nombre de lignes, total, statut. Le détail d'une réception
+(`/achats/<id>`) propose un export PDF A4 (`lib/pdfExport.js`, mêmes
+garanties qu'ailleurs : aucun élément coupé entre deux pages, noms
+d'articles tronqués au milieu) une fois la réception validée ou annulée,
+et indique la commande fournisseur d'origine quand elle vient de là (voir
+plus bas).
 
 **Ce qui ne change pas** : une réception ne touche jamais qu'au stock
 **réel** — les réservations d'acomptes et le calcul du stock théorique
@@ -2001,6 +2005,74 @@ marges déjà capturées sur des commandes existantes ne sont jamais
 recalculées (même garantie que pour le CMUP ci-dessus). Aucune régression
 sur l'impression/trésorerie/catalogue, qui ne lisent que `articles` et
 n'ont aucune notion du module Achats.
+
+### Fournisseurs et commandes fournisseurs
+
+Deux volets en plus de la carte « Achats et approvisionnement »
+(`supabase-commandes-fournisseurs-migration.sql`, après la migration
+Achats ci-dessus et après `supabase-caisse-migration.sql` dont elle
+réutilise `enregistrer_sortie_achat()`) — toujours soumis à
+`module_achats_actif`, jamais vérifié séparément côté base (même
+principe que `valider_reception()`).
+
+**Fournisseurs** (`/achats/fournisseurs`) : fiche simple (nom, téléphone,
+pays, notes), recherche, désactivation plutôt que suppression (même
+principe que les clients/articles), avec l'historique de ses commandes et
+de ses paiements sur sa fiche.
+
+**Commandes fournisseurs** (`/achats/commandes`, numérotées `CF-0001` par
+boutique, même mécanisme que `REC-xxxx`/`RET-xxxx`) : statuts brouillon →
+commandée → partiellement reçue/reçue, ou annulée à tout moment avant
+réception complète. **Brouillon, commandée et partiellement reçue restent
+modifiables** (ajuster une ligne en attendant la livraison) ; seule une
+commande reçue ou annulée est verrouillée — ces transitions précises sont
+posées par un trigger, jamais par une simple absence de policy. Une
+commande n'a par elle-même aucun effet sur le stock, les coûts ni la
+caisse : tout se joue à la réception.
+
+Chaque ligne est un article existant ou un nouvel article simplement
+décrit (nom, catégorie, unité, photo) — il n'est créé qu'à la réception
+qui le reçoit (`valider_reception()` étendue, voir plus bas), jamais à la
+création de la ligne.
+
+**Détection de doublons par mots-clés** (`lib/articleMatch.js` +
+`components/ArticleDuplicateSuggestions.js`, composant unique partagé
+entre la ligne de commande fournisseur et la création d'un nouvel article
+en réception) : dès 2 caractères saisis, suggère les articles existants
+dont le nom contient tous les mots tapés, accents/tirets/casse/ordre des
+mots ignorés (« gogo curl » trouve « Freetress Gogo curl crochet 2 »).
+Chaque suggestion montre photo, nom tronqué, code et stock ; un article
+désactivé apparaît avec son badge, non sélectionnable. Un clic transforme
+la ligne en « article existant », quantité et coût déjà saisis conservés.
+Les noms de nouveaux articles déjà utilisés sur une autre ligne du même
+document sont aussi signalés. **Le vrai refus reste côté base** : un nom
+identique après normalisation (`normaliser_nom_article()`, même principe
+que les suggestions mais en SQL) à un article déjà existant est refusé à
+la création — la suggestion n'est qu'un confort, jamais la seule
+protection.
+
+**Paiements** (`commande_fournisseur_paiements`, jamais modifiable ni
+supprimable — une erreur se corrige par un remboursement, qui crée sa
+propre écriture) : chaque paiement appelle `enregistrer_sortie_achat()`
+de la Caisse dans la même transaction — prélevé d'office sur le fonds de
+roulement, avec une proposition de compléter par la marge disponible si
+le fonds ne suffit pas (« Fonds de roulement insuffisant : il manque X F.
+Prélever X F sur la marge ? »), refusé si rien ne suffit. Plafonné au
+reste dû (total des lignes + frais annexes prévus, moins déjà payé). Une
+commande annulée garde ses paiements déjà effectués visibles.
+
+**Réception depuis une commande** (bouton « Réceptionner ») : ouvre une
+réception pré-remplie avec les lignes encore à recevoir (quantité
+commandée moins déjà reçue), nouveaux articles décrits compris —
+`app/(app)/achats/nouvelle/page.js` étendu, `?commande=<id>` en plus de
+l'existant `?article=<id>`. À la validation, `valider_reception()` (déjà
+étendue plus haut pour le nom normalisé) reporte en plus la quantité
+reçue sur la ligne de commande concernée et recalcule le statut de la
+commande (reçue si tout est reçu, partiellement reçue sinon) — jamais si
+la commande est déjà annulée. `annuler_reception()` fait le mouvement
+inverse : remet la quantité reçue et le statut de la commande. Plusieurs
+réceptions successives sur une même commande sont possibles ; une
+réception sans commande reste possible, inchangée.
 
 ## Inventaire (comptage physique, écarts valorisés)
 
