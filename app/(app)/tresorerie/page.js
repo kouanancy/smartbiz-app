@@ -13,6 +13,7 @@ import { THEMES } from "@/lib/constants";
 import { t as tBase } from "@/lib/i18n";
 import { exportToExcel, dateFichier } from "@/lib/exportExcel";
 import PrintPreviewModal from "@/components/PrintPreviewModal";
+import CaisseSection from "@/components/CaisseSection";
 
 const MOIS_A_AFFICHER = 12;
 const PERIODE_MOIS = { mois: 1, trimestre: 3, semestre: 6, annee: 12 };
@@ -375,6 +376,12 @@ export default function TresoreriePage() {
             </div>
           </div>
         )}
+
+        {/* Section Caisse, entièrement distincte du chiffre d'affaires/
+            marge ci-dessus (voir supabase-caisse-migration.sql) : rien
+            dans le reste de cette page ne change, cette section s'ajoute
+            seulement si la boutique a le module Achats actif. */}
+        {business?.module_achats_actif && <CaisseSection />}
 
         <div className="sb-card" style={{ marginBottom: 20 }}>
           <div

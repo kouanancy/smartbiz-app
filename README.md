@@ -2751,6 +2751,107 @@ l'impression (limitation connue de `ResponsiveContainer` avec les media
 queries d'impression) — le tableau reste de toute façon l'essentiel pour
 un usage comptable.
 
+### Caisse au réel, séparée du chiffre d'affaires
+
+Section en plus dans la Trésorerie (`components/CaisseSection.js`),
+visible uniquement si `business.module_achats_actif` est vrai — rien
+dans le reste de la page ci-dessus ne change. Elle répond à une question
+différente du CA/marge au-dessus : combien d'argent la commerçante a-t-elle
+réellement en main, à tout moment, pour racheter du stock ou se payer,
+une fois la dîme mise de côté — distinct du CA/marge (figés à la création
+de la commande, comptés à `livree`, voir plus haut).
+
+**Trois lignes, jamais stockées en compteur** (`supabase-caisse-migration.sql`,
+`caisse_mouvements` : un journal append-only, chaque solde est
+l'addition de ses lignes, jamais un cache) :
+
+- **Fonds de roulement** : l'argent destiné à racheter du stock.
+- **Marge réelle** : le bénéfice, qui contient la dîme à mettre de côté
+  — `marge disponible = marge réelle − dîme à verser`, affichée en plus.
+- **Acomptes en attente** : l'argent déjà reçu avant livraison (acompte
+  ou commande payée en totalité à l'avance), pas encore réparti entre
+  coût et marge.
+
+« Caisse au réel » = somme des trois (la dîme, elle, reste à part : elle
+est déjà comprise dans la marge réelle, pas une quatrième ligne).
+
+**Un mouvement ne se modifie ni ne se supprime jamais** (trigger de
+verrouillage, même principe que `retours`) : une erreur se corrige par une
+écriture inverse. Toute écriture passe par une fonction `security definer`
+— aucune policy RLS n'autorise `authenticated` à écrire directement dans
+`caisse_mouvements`, seule la lecture l'est.
+
+**Initialisation obligatoire** : tant qu'aucune ligne `caisse_reglages`
+n'existe pour la boutique (date de départ, soldes d'ouverture du fonds/de
+la marge/de la dîme déjà accumulée, dîme active ou non, son taux), la
+section n'affiche qu'un écran d'initialisation (`initialiser_caisse()`).
+**Aucune donnée antérieure à cette date n'est rattachée** : un acompte
+daté avant la date de départ ne compte pas dans « Acomptes en attente »,
+et sa livraison plus tard ne le retire donc pas (`caisse_active()`,
+vérifiée par chaque trigger avant d'écrire — sinon la ligne basculerait
+dans le négatif en reprenant un montant jamais compté).
+
+**Alimentation automatique**, par des triggers sur les tables déjà
+existantes (aucune n'est modifiée) :
+
+- Livraison d'une commande (`commandes.statut -> 'livree'`) : fonds de
+  roulement + coût de revient réel des articles livrés (prix d'achat +
+  frais annexes, cadeaux compris — leur coût a bien été acheté) ; marge
+  réelle + `commandes.marge` (déjà figée) ; acomptes en attente − ce qui
+  avait été inscrit au journal pour **cette** commande précisément
+  (jamais recalculé depuis `commande_acomptes` en direct, pour ne jamais
+  passer au négatif si une partie de ses acomptes est antérieure à la
+  date de départ). **Les frais de livraison ne génèrent aucune écriture**
+  : ils ne sont déjà comptés ni dans `commandes.ca` ni dans
+  `commandes.marge` (voir plus haut, section Acomptes) — les compter ici
+  créerait un double compte d'un montant jamais compté comme revenu ou
+  coût ailleurs.
+- Acompte reçu ou commande payée en totalité à l'avance (Mobile Money
+  « Déjà payé » compris) : acomptes en attente +. Remboursé à
+  l'annulation : −, uniquement si sa réception avait elle-même été
+  inscrite au journal.
+- Retour d'articles (`enregistrer_retour()`) : fonds de roulement − coût
+  de revient repris, marge réelle − marge reprise (leur somme reste le
+  montant remboursé) — seulement si la livraison d'origine avait
+  elle-même été suivie par la caisse.
+- Apport de fonds / prélèvement personnel (gestes manuels) : fonds de
+  roulement + / marge disponible −.
+
+**La dîme** : calculée à la livraison sur la marge réelle de la commande,
+nette des retours — `taux × marge`, arrondie au multiple de 5 F
+**supérieur** (1 234 F devient 1 235 F), seulement si cette marge est
+positive, cumulée dans « Dîme à verser ». Un retour ultérieur recalcule la
+dîme de cette commande sur sa marge nette et ajuste le compteur de la
+différence (un solde négatif est autorisé : il vient en déduction des
+commandes suivantes). « Verser la dîme » enregistre une sortie de la marge
+réelle du montant versé (refusé si la marge réelle ne suffit pas) et
+réduit le compteur du même montant — jamais prélevée sur le fonds de
+roulement. Taux et activation modifiables dans Paramètres (nouvelle
+section « Dîme », visible une fois la caisse initialisée) ; la dîme ne
+s'applique ni aux apports ni aux prélèvements.
+
+**Sorties pour achats** (`enregistrer_sortie_achat()`, fonction prête pour
+le futur module Commandes fournisseurs — pas encore appelée par une
+interface dans cette livraison) : prise d'office sur le fonds de
+roulement ; un complément explicitement choisi par l'utilisateur peut
+venir de la marge disponible, tracé comme un transfert « Marge vers
+achats » séparé avant la sortie elle-même. Aucune caisse négative :
+refusée avec le montant exact manquant si fonds + complément ne couvrent
+pas la dépense, ou si le complément demandé dépasse la marge disponible.
+
+**Journal de caisse** (`/tresorerie/caisse`) : liste paginée à 10,
+filtrable par période et par type de mouvement (regroupés de façon
+parlante — livraisons, acomptes, retours, dîme, apports, prélèvements,
+sorties pour achats, ouverture), avec lien vers la commande d'origine,
+aperçu avant impression, export PDF (A4, mêmes classes `.sb-tresorerie-
+print-*` que le rapport ci-dessus, aucune ligne coupée) et Excel.
+
+**Double clic sans double écriture** : chaque geste manuel (apport,
+prélèvement, versement de dîme, sortie d'achat) fournit sa propre clé
+d'idempotence (`crypto.randomUUID()`, générée à l'ouverture du
+formulaire) ; un second appel avec la même clé renvoie le mouvement déjà
+enregistré sans rien ré-écrire.
+
 ## Export Excel
 
 En complément de l'impression PDF, un bouton « Exporter en Excel »
