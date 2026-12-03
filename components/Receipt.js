@@ -59,7 +59,6 @@ export default function Receipt({ commande, business, onClose }) {
   const t = (key, vars) => tBase(business?.langue, key, vars);
   const uniteLabel = (u) => t(`common.unites.${u || "unite"}`);
   const client = commande.client;
-  const totalGeneral = commande.ca + (commande.livraison_frais || 0);
   // commande.paye_totalite vient déjà calculé/transmis par l'appelant
   // (Nouvelle commande, détail d'une commande) — jamais déduit de
   // paiement_mode, qui ne décrit que le moyen de paiement (Mobile Money ou
@@ -69,14 +68,19 @@ export default function Receipt({ commande, business, onClose }) {
   // d'impression A4). Quand vrai, le montant des articles est déjà réglé,
   // seuls les frais de livraison restent dus à la livraison.
   const dejaPaye = commande.paye_totalite === true;
-  const totalDu = dejaPaye ? commande.livraison_frais || 0 : totalGeneral;
   // acompteVerse vient déjà calculé du composant appelant (somme des
   // acomptes au statut 'verse' — voir app/(app)/nouvelle/page.js,
   // app/(app)/commandes/[id]/page.js), jamais recalculé ici : ce
   // composant ne connaît la commande que par ce que son appelant lui
-  // transmet, jamais par sa propre requête Supabase.
+  // transmet, jamais par sa propre requête Supabase. Un acompte ne porte
+  // jamais sur les frais de livraison, toujours dus à la livraison, jamais
+  // avançables (voir README.md, section Acomptes) : le reste à payer des
+  // articles et le total à payer à la livraison restent donc deux
+  // montants bien distincts, jamais mélangés dans un seul calcul comme
+  // avant cette correction.
   const acompteVerse = commande.acompteVerse || 0;
-  const resteAPayer = Math.max(0, totalDu - acompteVerse);
+  const resteAPayerArticles = dejaPaye ? 0 : Math.max(0, commande.ca - acompteVerse);
+  const totalALaLivraison = resteAPayerArticles + (commande.livraison_frais || 0);
   // Séparées une fois pour les 2 sections du document (tableau des
   // articles vendus, carrés des articles offerts) : aucune trace de
   // cadeaux nulle part tant que lignesOffertes est vide — la section
@@ -292,21 +296,30 @@ export default function Receipt({ commande, business, onClose }) {
                   {dejaPaye && <DejaPayeBadge t={t} />}
                 </strong>
               </div>
-              {commande.livraison_frais > 0 && (
-                <div>
-                  <span>{t("receipt.printFraisLivraison")}</span>
-                  <strong>{fmt(commande.livraison_frais)}</strong>
-                </div>
-              )}
               {acompteVerse > 0 && (
                 <div>
                   <span>{t("receipt.acompteVerseLabel")}</span>
                   <strong>− {fmt(acompteVerse)}</strong>
                 </div>
               )}
+              {acompteVerse > 0 && (
+                <div>
+                  <span>{t("receipt.resteAPayerArticlesLabel")}</span>
+                  <strong>{fmt(resteAPayerArticles)}</strong>
+                </div>
+              )}
+              {/* Jamais affichée pour une récupération en boutique (frais
+                  toujours à 0 dans ce cas) — les frais restent dus à la
+                  livraison, jamais couverts par l'acompte ci-dessus. */}
+              {commande.livraison_frais > 0 && (
+                <div>
+                  <span>{t("receipt.fraisLivraisonALivraisonLabel")}</span>
+                  <strong>{fmt(commande.livraison_frais)}</strong>
+                </div>
+              )}
               <div className="total">
-                <span>{acompteVerse > 0 ? t("receipt.resteAPayerLabel") : dejaPaye ? t("receipt.totalAPayerLivraison") : t("receipt.totalAPayer")}</span>
-                <strong>{fmt(acompteVerse > 0 ? resteAPayer : totalDu)}</strong>
+                <span>{dejaPaye || acompteVerse > 0 ? t("receipt.totalAPayerLivraison") : t("receipt.totalAPayer")}</span>
+                <strong>{fmt(totalALaLivraison)}</strong>
               </div>
             </div>
 
