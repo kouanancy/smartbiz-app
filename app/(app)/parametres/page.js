@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, CheckCircle2, Circle, Copy, FileText, Globe, KeyRound, Lock, Palette, Plus, Truck, X } from "lucide-react";
+import { Bell, CheckCircle2, Circle, Copy, FileText, Globe, HandCoins, KeyRound, Lock, Palette, Plus, Truck, X } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { activerNotificationsPush, verifierAbonnementPushActif } from "@/lib/push";
@@ -49,6 +49,10 @@ export default function ParametresPage() {
   const [confirmMotDePasse, setConfirmMotDePasse] = useState("");
   const [securiteMsg, setSecuriteMsg] = useState({ texte: "", ok: false });
   const [securiteEnCours, setSecuriteEnCours] = useState(false);
+  const [caisseReglages, setCaisseReglages] = useState(null);
+  const [caisseDimeActive, setCaisseDimeActive] = useState(true);
+  const [caisseTauxDime, setCaisseTauxDime] = useState("10");
+  const [caisseMsg, setCaisseMsg] = useState("");
 
   // Indicateur d'état visible dès l'arrivée sur la page, sans attendre un
   // clic sur le bouton — vérifie l'abonnement du navigateur lui-même (voir
@@ -145,6 +149,44 @@ export default function ParametresPage() {
       active = false;
     };
   }, [business?.module_boutique_en_ligne_actif]);
+
+  // Réglages de la Caisse (voir supabase-caisse-migration.sql et
+  // components/CaisseSection.js) : seuls dime_active/taux_dime sont
+  // modifiables ici, jamais date_depart (immuable, posée une seule fois
+  // à l'initialisation depuis la Trésorerie) -- absent tant que la caisse
+  // n'est pas initialisée, cette section ne s'affiche donc pas.
+  useEffect(() => {
+    if (!business?.module_achats_actif) return;
+    let active = true;
+    supabase
+      .from("caisse_reglages")
+      .select("*")
+      .eq("business_id", business.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active || !data) return;
+        setCaisseReglages(data);
+        setCaisseDimeActive(data.dime_active);
+        setCaisseTauxDime(String(Math.round(data.taux_dime * 100)));
+      });
+    return () => {
+      active = false;
+    };
+  }, [business?.module_achats_actif, business?.id]);
+
+  async function enregistrerReglagesCaisse() {
+    setCaisseMsg("");
+    const { error } = await supabase
+      .from("caisse_reglages")
+      .update({ dime_active: caisseDimeActive, taux_dime: (Number(caisseTauxDime) || 0) / 100 })
+      .eq("business_id", business.id);
+    if (error) {
+      setCaisseMsg(t("parametres.caisseErreur", { message: error.message }));
+      return;
+    }
+    setCaisseReglages((r) => ({ ...r, dime_active: caisseDimeActive, taux_dime: (Number(caisseTauxDime) || 0) / 100 }));
+    setCaisseMsg(t("parametres.caisseEnregistre"));
+  }
 
   async function enregistrerBoutiqueUrl() {
     setBoutiqueUrlMsg({ texte: "", ok: false });
@@ -704,6 +746,41 @@ export default function ParametresPage() {
         onConfirm={genererCleBoutique}
         onCancel={() => setBoutiqueConfirmRegenOpen(false)}
       />
+
+      {/* Visible uniquement une fois la Caisse initialisée depuis la
+          Trésorerie (voir components/CaisseSection.js) -- avant cela,
+          caisseReglages reste null et cette section n'apparaît pas du
+          tout, plutôt que d'afficher des réglages qui ne s'appliquent à
+          rien encore. */}
+      {business?.module_achats_actif && caisseReglages && (
+        <div className="sb-card" style={{ marginBottom: 16 }}>
+          <div className="sb-section-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <HandCoins size={15} /> {t("parametres.caisseTitle")}
+          </div>
+          <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 14px" }}>{t("parametres.caisseSub")}</p>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+            <input
+              id="parametres-dime-active"
+              type="checkbox"
+              checked={caisseDimeActive}
+              onChange={(e) => setCaisseDimeActive(e.target.checked)}
+            />
+            <label htmlFor="parametres-dime-active" style={{ fontSize: 13 }}>{t("caisse.dimeActiveLabel")}</label>
+          </div>
+          {caisseDimeActive && (
+            <div className="sb-field" style={{ marginBottom: 14, maxWidth: 160 }}>
+              <label>{t("caisse.tauxDimeLabel")}</label>
+              <input className="sb-input" type="number" min={0} max={100} value={caisseTauxDime} onChange={(e) => setCaisseTauxDime(e.target.value)} />
+            </div>
+          )}
+
+          <button className="sb-btn sb-btn-primary" onClick={enregistrerReglagesCaisse}>
+            {t("parametres.enregistrer")}
+          </button>
+          {caisseMsg && <p style={{ fontSize: 12, color: "var(--emerald)", margin: "8px 2px 0" }}>{caisseMsg}</p>}
+        </div>
+      )}
 
       {/* Une seule section pour tous les comptes (admin ou commerçant
           classique) — même bouton, même mécanisme d'activation
