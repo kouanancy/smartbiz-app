@@ -9,29 +9,11 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, dateLocale, tronquerMilieuNom } from "@/lib/format";
 import { t as tBase } from "@/lib/i18n";
-import { UNITES, PAGE_SIZE } from "@/lib/constants";
+import { PAGE_SIZE } from "@/lib/constants";
 import { exportToExcel, dateFichier } from "@/lib/exportExcel";
-import ImageUploadField from "@/components/ImageUploadField";
 import Pagination from "@/components/Pagination";
 import ClearableInput from "@/components/ClearableInput";
-import PrixAchatConvertible from "@/components/PrixAchatConvertible";
 import PrintPreviewModal from "@/components/PrintPreviewModal";
-
-const emptyForm = {
-  nom: "",
-  categorie_id: "",
-  unite: "unite",
-  prix_achat: "",
-  frais_annexes: "",
-  prix_vente: "",
-  stock: "",
-  seuil: "3",
-  image_url: "",
-  // Activé par défaut (voir articles.propose_en_ligne, nouvelle colonne
-  // not null default true) : n'a d'effet visible que si le module
-  // Boutique en ligne est actif pour cette boutique (champ masqué sinon).
-  propose_en_ligne: true,
-};
 
 const FILTRE_TOUTES = "toutes";
 const FILTRE_SANS_CATEGORIE = "sans-categorie";
@@ -72,13 +54,10 @@ export default function ArticlesPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [margeTotaleFiltre, setMargeTotaleFiltre] = useState(0);
   const [page, setPage] = useState(0);
-  const [refreshTick, setRefreshTick] = useState(0);
   const [categories, setCategories] = useState([]);
   const [reappros, setReappros] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [form, setForm] = useState(emptyForm);
-  const [showForm, setShowForm] = useState(false);
   const [showCatManager, setShowCatManager] = useState(false);
   const [newCat, setNewCat] = useState("");
   const [catMsg, setCatMsg] = useState("");
@@ -208,7 +187,7 @@ export default function ArticlesPage() {
     return () => {
       active = false;
     };
-  }, [business?.id, page, appliquerFiltresArticles, refreshTick]);
+  }, [business?.id, page, appliquerFiltresArticles]);
 
   // Marge totale exposée en stock pour le filtre actif — calculée à part
   // (uniquement les 4 colonnes numériques nécessaires, sans pagination) car
@@ -232,38 +211,11 @@ export default function ArticlesPage() {
     return () => {
       active = false;
     };
-  }, [business?.id, appliquerFiltresArticles, refreshTick]);
+  }, [business?.id, appliquerFiltresArticles]);
 
   const categorieName = (id) => categories.find((c) => c.id === id)?.nom ?? t("common.sansCategorie");
   const uniteLabel = (u) => t(`common.unites.${u || "unite"}`);
   const stockTheorique = (article) => article.stock - (enAttenteParArticle[article.id] || 0);
-
-  async function submit(e) {
-    e.preventDefault();
-    if (!form.nom || !form.prix_vente) return;
-    const { error } = await supabase.from("articles").insert({
-      business_id: business.id,
-      nom: form.nom,
-      categorie_id: form.categorie_id || null,
-      unite: form.unite || "unite",
-      prix_achat: Number(form.prix_achat) || 0,
-      frais_annexes: Number(form.frais_annexes) || 0,
-      prix_vente: Number(form.prix_vente) || 0,
-      stock: Math.max(0, Number(form.stock) || 0),
-      seuil: Number(form.seuil) || 3,
-      image_url: form.image_url || null,
-      // Toujours envoyé, module actif ou non : la colonne a de toute
-      // façon pour seule valeur par défaut true, et un module inactif
-      // n'en fait jamais rien (voir supabase-boutique-en-ligne-
-      // migration.sql) -- aucun comportement conditionnel à reproduire
-      // ici.
-      propose_en_ligne: form.propose_en_ligne,
-    });
-    if (error) return;
-    setRefreshTick((t) => t + 1);
-    setForm(emptyForm);
-    setShowForm(false);
-  }
 
   async function addCategory() {
     const nom = newCat.trim();
@@ -392,7 +344,7 @@ export default function ArticlesPage() {
             <Download size={14} /> {t("articles.telechargerPdf")}
           </button>
           {!moduleAchatsActif && (
-            <button className="sb-btn sb-btn-primary" onClick={() => setShowForm((s) => !s)}>
+            <button className="sb-btn sb-btn-primary" onClick={() => router.push("/articles/nouveau")}>
               <Plus size={14} /> {t("articles.newArticle")}
             </button>
           )}
@@ -427,112 +379,6 @@ export default function ArticlesPage() {
           </div>
           {catMsg && <p style={{ fontSize: 12, color: "var(--coral)", margin: "8px 2px 0" }}>{catMsg}</p>}
         </div>
-      )}
-
-      {showForm && (
-        <form onSubmit={submit} className="sb-card sb-form-grid" style={{ marginBottom: 18 }}>
-          <div className="sb-field" style={{ gridColumn: "1 / 3" }}>
-            <label>{t("articles.nomLabel")}</label>
-            <ClearableInput
-              placeholder={t("articles.nomPlaceholder")}
-              value={form.nom}
-              onChange={(e) => setForm({ ...form, nom: e.target.value })}
-              clearLabel={t("common.clearField")}
-            />
-          </div>
-          <div className="sb-field">
-            <label>{t("articles.categorieLabel")}</label>
-            <select className="sb-input" value={form.categorie_id} onChange={(e) => setForm({ ...form, categorie_id: e.target.value })}>
-              <option value="">{t("common.sansCategorie")}</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nom}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="sb-field">
-            <label>{t("articles.uniteLabel")}</label>
-            <select className="sb-input" value={form.unite} onChange={(e) => setForm({ ...form, unite: e.target.value })}>
-              {UNITES.map((u) => (
-                <option key={u} value={u}>
-                  {uniteLabel(u)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="sb-field">
-            <label>{t("articles.stockInitialLabel")}</label>
-            <input
-              className="sb-input"
-              placeholder={t("articles.stockInitialPlaceholder")}
-              type="number"
-              min={0}
-              value={form.stock}
-              onChange={(e) => setForm({ ...form, stock: e.target.value })}
-            />
-          </div>
-          <PrixAchatConvertible
-            t={t}
-            label={t("articles.prixAchatLabel")}
-            placeholder={t("articles.prixAchatPlaceholder")}
-            value={form.prix_achat}
-            onValueChange={(v) => setForm({ ...form, prix_achat: v })}
-            tauxDefaut={business?.taux_change_valeur}
-            deviseDefaut={business?.taux_change_devise}
-          />
-          <div className="sb-field">
-            <label>{t("articles.fraisAnnexesLabel")}</label>
-            <input
-              className="sb-input"
-              placeholder={t("articles.fraisAnnexesPlaceholder")}
-              type="number"
-              value={form.frais_annexes}
-              onChange={(e) => setForm({ ...form, frais_annexes: e.target.value })}
-            />
-          </div>
-          <div className="sb-field">
-            <label>{t("articles.prixVenteLabel")}</label>
-            <input
-              className="sb-input"
-              placeholder={t("articles.prixVentePlaceholder")}
-              type="number"
-              value={form.prix_vente}
-              onChange={(e) => setForm({ ...form, prix_vente: e.target.value })}
-            />
-          </div>
-          <div className="sb-field">
-            <label>{t("articles.seuilLabel")}</label>
-            <input
-              className="sb-input"
-              placeholder={t("articles.seuilPlaceholder")}
-              type="number"
-              value={form.seuil}
-              onChange={(e) => setForm({ ...form, seuil: e.target.value })}
-            />
-          </div>
-          {business?.module_boutique_en_ligne_actif && (
-            <label style={{ gridColumn: "1 / 3", display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer" }}>
-              <input
-                type="checkbox"
-                checked={form.propose_en_ligne}
-                onChange={(e) => setForm({ ...form, propose_en_ligne: e.target.checked })}
-              />
-              {t("articles.proposeEnLigneLabel")}
-            </label>
-          )}
-          <div style={{ gridColumn: "1 / 3" }}>
-            <ImageUploadField
-              label={t("articles.photoLabel")}
-              businessId={business.id}
-              value={form.image_url}
-              onChange={(url) => setForm((f) => ({ ...f, image_url: url }))}
-            />
-          </div>
-          <button className="sb-btn sb-btn-emerald" type="submit" style={{ gridColumn: "1 / 3", justifyContent: "center" }}>
-            {t("articles.addSubmit")}
-          </button>
-        </form>
       )}
 
       {/* Ligne 1 : recherche + statut — un menu déroulant plutôt qu'une

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Plus, Search } from "lucide-react";
+import { ArrowLeft, Plus, Search } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { t as tBase } from "@/lib/i18n";
@@ -13,7 +13,8 @@ import ClearableInput from "@/components/ClearableInput";
 // Volet "Fournisseurs" de la carte Achats et approvisionnement — fiche
 // simple (nom, téléphone, pays, notes), désactivation plutôt que
 // suppression (même principe que clients/articles), même structure de
-// page que app/(app)/clients/page.js.
+// page que app/(app)/clients/page.js. Création et modification sur leur
+// propre page (app/(app)/achats/fournisseurs/nouveau, .../[id]/modifier).
 export default function FournisseursPage() {
   const { business } = useAuth();
   const router = useRouter();
@@ -26,9 +27,6 @@ export default function FournisseursPage() {
   const [q, setQ] = useState("");
   const [qDebounced, setQDebounced] = useState("");
   const [showDesactives, setShowDesactives] = useState(false);
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ nom: "", telephone: "", pays: "", notes: "" });
-  const [msg, setMsg] = useState("");
 
   useEffect(() => {
     if (business && !business.module_achats_actif) router.replace("/articles");
@@ -72,35 +70,6 @@ export default function FournisseursPage() {
     };
   }, [business?.id, page, appliquerFiltres]);
 
-  async function submit(e) {
-    e.preventDefault();
-    if (!form.nom.trim()) return;
-    const { error } = await supabase.from("fournisseurs").insert({
-      business_id: business.id,
-      nom: form.nom.trim(),
-      telephone: form.telephone.trim() || null,
-      pays: form.pays.trim() || null,
-      notes: form.notes.trim() || null,
-    });
-    if (error) {
-      setMsg(t("common.error", { message: error.message }));
-      return;
-    }
-    setForm({ nom: "", telephone: "", pays: "", notes: "" });
-    setShowForm(false);
-    setPage(0);
-    setQDebounced((v) => v);
-    setMsg("");
-    // Rechargement immédiat de la page courante.
-    const { data, count } = await appliquerFiltres(
-      supabase.from("fournisseurs").select("*", { count: "exact" }).eq("business_id", business.id)
-    )
-      .order("nom")
-      .range(0, PAGE_SIZE - 1);
-    setFournisseurs(data || []);
-    setTotalCount(count || 0);
-  }
-
   if (loading) return <p className="sb-sub">{t("common.loading")}</p>;
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -116,53 +85,12 @@ export default function FournisseursPage() {
           <h1 className="sb-h1">{t("fournisseurs.title")}</h1>
           <p className="sb-sub">{t("fournisseurs.subtitleCount", { n: totalCount })}</p>
         </div>
-        <button
-          className="sb-btn sb-btn-primary"
-          onClick={() => {
-            setShowForm((s) => !s);
-            setMsg("");
-          }}
-        >
+        <button className="sb-btn sb-btn-primary" onClick={() => router.push("/achats/fournisseurs/nouveau")}>
           <Plus size={14} /> {t("fournisseurs.nouveau")}
         </button>
       </div>
 
-      {msg && (
-        <div className="sb-badge sb-badge-coral" style={{ marginBottom: 12, fontSize: 12.5, padding: "6px 10px" }}>
-          {msg}
-        </div>
-      )}
-
-      {showForm && (
-        <form onSubmit={submit} className="sb-card sb-form-grid" style={{ marginBottom: 18 }}>
-          <div className="sb-field" style={{ gridColumn: "1 / 3" }}>
-            <label>{t("fournisseurs.nomLabel")}</label>
-            <ClearableInput
-              placeholder={t("fournisseurs.nomPlaceholder")}
-              value={form.nom}
-              onChange={(e) => setForm({ ...form, nom: e.target.value })}
-              clearLabel={t("common.clearField")}
-            />
-          </div>
-          <div className="sb-field">
-            <label>{t("fournisseurs.telephoneLabel")}</label>
-            <input className="sb-input" value={form.telephone} onChange={(e) => setForm({ ...form, telephone: e.target.value })} />
-          </div>
-          <div className="sb-field">
-            <label>{t("fournisseurs.paysLabel")}</label>
-            <input className="sb-input" value={form.pays} onChange={(e) => setForm({ ...form, pays: e.target.value })} />
-          </div>
-          <div className="sb-field" style={{ gridColumn: "1 / 3" }}>
-            <label>{t("fournisseurs.notesLabel")}</label>
-            <textarea className="sb-input" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-          </div>
-          <button className="sb-btn sb-btn-emerald" type="submit" style={{ gridColumn: "1 / 3", justifyContent: "center" }}>
-            <CheckCircle2 size={14} /> {t("fournisseurs.enregistrer")}
-          </button>
-        </form>
-      )}
-
-      <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", margin: "14px 0" }}>
         <ClearableInput
           wrapStyle={{ maxWidth: 280, flex: 1, minWidth: 220 }}
           leftIcon={<Search size={14} style={{ position: "absolute", left: 10, top: 10, color: "var(--muted)" }} />}

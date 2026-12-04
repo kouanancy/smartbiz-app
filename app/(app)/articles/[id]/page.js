@@ -2,15 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Globe, Image as ImageIcon, PackageX, Pencil, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
+import { ArrowLeft, Globe, Image as ImageIcon, PackageX, Pencil, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
-import { fmt as fmtBase, dateLocale, tronquerMilieuNom } from "@/lib/format";
+import { fmt as fmtBase, dateLocale } from "@/lib/format";
 import { t as tBase } from "@/lib/i18n";
-import { UNITES } from "@/lib/constants";
-import ImageUploadField from "@/components/ImageUploadField";
-import ClearableInput from "@/components/ClearableInput";
-import PrixAchatConvertible from "@/components/PrixAchatConvertible";
 import ConfirmDialog from "@/components/ConfirmDialog";
 
 // Une paire label/valeur de la fiche article — voir aussi
@@ -38,14 +34,6 @@ export default function ArticleDetailPage() {
   const [categories, setCategories] = useState([]);
   const [enAttente, setEnAttente] = useState(0);
   const [reappros, setReappros] = useState([]);
-
-  const [reapproOpen, setReapproOpen] = useState(false);
-  const [reapproForm, setReapproForm] = useState({ quantite: "", prix_achat: "", frais_annexes: "" });
-  const [reapproError, setReapproError] = useState("");
-
-  const [editOpen, setEditOpen] = useState(false);
-  const [editForm, setEditForm] = useState(null);
-  const [editError, setEditError] = useState("");
 
   const [dejaUtilise, setDejaUtilise] = useState(false);
   const [confirmDesactiverOpen, setConfirmDesactiverOpen] = useState(false);
@@ -97,108 +85,6 @@ export default function ArticleDetailPage() {
 
   const categorieName = (id) => categories.find((c) => c.id === id)?.nom ?? t("common.sansCategorie");
   const moduleAchatsActif = !!business?.module_achats_actif;
-
-  function ouvrirReappro() {
-    setReapproForm({ quantite: "", prix_achat: String(article.prix_achat), frais_annexes: String(article.frais_annexes || 0) });
-    setReapproError("");
-    setReapproOpen(true);
-  }
-
-  async function validerReappro() {
-    const qte = Number(reapproForm.quantite);
-    if (!qte || qte < 1) return;
-    const coutLotPrixAchat = Number(reapproForm.prix_achat) || 0;
-    const coutLotFraisAnnexes = Number(reapproForm.frais_annexes) || 0;
-
-    setReapproError("");
-    // Le calcul du coût moyen pondéré (stock existant × coût actuel +
-    // quantité reçue × coût de ce lot, séparément pour prix_achat et
-    // frais_annexes) est entièrement géré par appliquer_cout_moyen_pondere()
-    // -- trigger SECURITY DEFINER sur reappros, voir
-    // supabase-reappro-cout-moyen-migration.sql. Cet insert est tout ce
-    // que le client envoie : articles.stock/prix_achat/frais_annexes ne
-    // sont plus jamais mis à jour directement ici, seulement par le
-    // trigger, de façon atomique et fiable même en cas de
-    // réapprovisionnements quasi simultanés.
-    const { error } = await supabase.from("reappros").insert({
-      business_id: business.id,
-      article_id: article.id,
-      quantite: qte,
-      prix_achat: coutLotPrixAchat,
-      frais_annexes: coutLotFraisAnnexes,
-    });
-    if (error) {
-      setReapproError(error.message);
-      return;
-    }
-
-    await chargerArticle();
-    const { data: reapprosRes } = await supabase
-      .from("reappros")
-      .select("*")
-      .eq("article_id", article.id)
-      .eq("business_id", business.id)
-      .order("created_at", { ascending: false })
-      .limit(10);
-    setReappros(reapprosRes || []);
-    setReapproOpen(false);
-  }
-
-  function ouvrirEdition() {
-    setEditError("");
-    setEditForm({
-      nom: article.nom,
-      categorie_id: article.categorie_id || "",
-      unite: article.unite || "unite",
-      // Lecture seule une fois le module Achats actif (voir plus bas,
-      // validerEdition) : conservés dans le formulaire uniquement pour
-      // l'affichage, jamais renvoyés dans ce cas lors de l'enregistrement.
-      prix_achat: String(article.prix_achat),
-      frais_annexes: String(article.frais_annexes || 0),
-      prix_vente: article.prix_vente != null ? String(article.prix_vente) : "",
-      stock: String(article.stock),
-      seuil: String(article.seuil),
-      image_url: article.image_url || "",
-    });
-    setEditOpen(true);
-  }
-
-  async function validerEdition(e) {
-    e.preventDefault();
-    if (!editForm.nom.trim()) {
-      setEditError(t("articles.nomRequiredError"));
-      return;
-    }
-    const { error } = await supabase
-      .from("articles")
-      .update({
-        nom: editForm.nom.trim(),
-        categorie_id: editForm.categorie_id || null,
-        unite: editForm.unite || "unite",
-        // Coût d'achat et coût moyen : non modifiables à la main une fois
-        // le module Achats actif (calculés uniquement par les réceptions,
-        // voir trg_verrouiller_cout_achat -- supabase-achats-
-        // approvisionnement-migration.sql), donc jamais envoyés ici dans
-        // ce cas.
-        ...(moduleAchatsActif ? {} : { prix_achat: Number(editForm.prix_achat) || 0, frais_annexes: Number(editForm.frais_annexes) || 0 }),
-        // Seul prix de vente modifiable à la main depuis cette carte,
-        // quel que soit l'état du module Achats (voir supabase-articles-
-        // prix-vente-migration.sql) — vide signifie « à définir » (null),
-        // jamais forcé à 0 : un article créé depuis une réception reste
-        // ainsi « à définir » tant que ce champ n'est pas rempli ici.
-        prix_vente: editForm.prix_vente.trim() === "" ? null : Number(editForm.prix_vente),
-        stock: Math.max(0, Number(editForm.stock) || 0),
-        seuil: Number(editForm.seuil) || 3,
-        image_url: editForm.image_url.trim() || null,
-      })
-      .eq("id", article.id);
-    if (error) {
-      setEditError(error.message);
-      return;
-    }
-    await chargerArticle();
-    setEditOpen(false);
-  }
 
   // Refusée (message clair, détail des commandes concernées via
   // desactiver_article(), SECURITY DEFINER -- voir supabase-articles-
@@ -349,11 +235,11 @@ export default function ArticleDetailPage() {
         <div className="sb-detail-actions">
           <button
             className="sb-btn sb-btn-ghost"
-            onClick={moduleAchatsActif ? () => router.push(`/achats/nouvelle?article=${article.id}`) : ouvrirReappro}
+            onClick={() => router.push(moduleAchatsActif ? `/achats/nouvelle?article=${article.id}` : `/articles/${article.id}/reapprovisionner`)}
           >
             <RefreshCw size={15} /> {t("articles.reappro")}
           </button>
-          <button className="sb-btn sb-btn-primary" onClick={ouvrirEdition}>
+          <button className="sb-btn sb-btn-primary" onClick={() => router.push(`/articles/${article.id}/modifier`)}>
             <Pencil size={15} /> {t("articles.modifier")}
           </button>
           {desactive ? (
@@ -436,187 +322,6 @@ export default function ArticleDetailPage() {
         </div>
       )}
 
-      {reapproOpen && (
-        <div className="sb-modal-overlay" onClick={() => setReapproOpen(false)}>
-          <div className="sb-card" style={{ width: 340, background: "var(--card)" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 }}>
-              <div className="sb-section-title" style={{ margin: 0 }}>
-                {t("articles.reapproModalTitle")}
-              </div>
-              <button onClick={() => setReapproOpen(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted)" }}>
-                <X size={16} />
-              </button>
-            </div>
-            <p className="sb-nom-tronque" title={article.nom} style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 14px" }}>
-              {tronquerMilieuNom(article.nom)}
-            </p>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div className="sb-field">
-                <label>{t("articles.quantiteAjouteeLabel")}</label>
-                <input
-                  className="sb-input"
-                  placeholder={t("articles.quantitePlaceholder")}
-                  type="number"
-                  min={1}
-                  value={reapproForm.quantite}
-                  onChange={(e) => setReapproForm({ ...reapproForm, quantite: e.target.value })}
-                />
-              </div>
-              <PrixAchatConvertible
-                t={t}
-                label={t("articles.coutLotPrixAchatLabel")}
-                placeholder={t("articles.prixAchatPlaceholder")}
-                value={reapproForm.prix_achat}
-                onValueChange={(v) => setReapproForm({ ...reapproForm, prix_achat: v })}
-                tauxDefaut={business?.taux_change_valeur}
-                deviseDefaut={business?.taux_change_devise}
-              />
-              <div className="sb-field">
-                <label>{t("articles.coutLotFraisAnnexesLabel")}</label>
-                <input
-                  className="sb-input"
-                  placeholder={t("articles.fraisAnnexesPlaceholder")}
-                  type="number"
-                  value={reapproForm.frais_annexes}
-                  onChange={(e) => setReapproForm({ ...reapproForm, frais_annexes: e.target.value })}
-                />
-              </div>
-              <p style={{ fontSize: 11, color: "var(--muted)", margin: 0 }}>{t("articles.reapproNote")}</p>
-              {reapproError && <p style={{ fontSize: 12, color: "var(--coral)", margin: 0 }}>{reapproError}</p>}
-              <button className="sb-btn sb-btn-emerald" style={{ justifyContent: "center" }} onClick={validerReappro} disabled={!reapproForm.quantite}>
-                <CheckCircle2 size={14} /> {t("articles.confirmerReappro")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {editOpen && editForm && (
-        <div className="sb-modal-overlay" onClick={() => setEditOpen(false)}>
-          <div
-            className="sb-card"
-            style={{ width: 380, background: "var(--card)", maxHeight: "90vh", overflowY: "auto" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 }}>
-              <div className="sb-section-title" style={{ margin: 0 }}>
-                {t("articles.editModalTitle")}
-              </div>
-              <button onClick={() => setEditOpen(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted)" }}>
-                <X size={16} />
-              </button>
-            </div>
-
-            <form onSubmit={validerEdition} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 10 }}>
-              <div className="sb-field">
-                <label>{t("articles.nomLabel")}</label>
-                <ClearableInput
-                  placeholder={t("articles.nomPlaceholder")}
-                  value={editForm.nom}
-                  onChange={(e) => setEditForm({ ...editForm, nom: e.target.value })}
-                  clearLabel={t("common.clearField")}
-                />
-              </div>
-              <div className="sb-field">
-                <label>{t("articles.categorieLabel")}</label>
-                <select className="sb-input" value={editForm.categorie_id} onChange={(e) => setEditForm({ ...editForm, categorie_id: e.target.value })}>
-                  <option value="">{t("common.sansCategorie")}</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nom}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="sb-field">
-                <label>{t("articles.uniteLabel")}</label>
-                <select className="sb-input" value={editForm.unite} onChange={(e) => setEditForm({ ...editForm, unite: e.target.value })}>
-                  {UNITES.map((u) => (
-                    <option key={u} value={u}>
-                      {uniteLabel(u)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="sb-form-grid">
-                {moduleAchatsActif ? (
-                  <div className="sb-field">
-                    <label>{t("articles.coutRevientLabel")}</label>
-                    <input className="sb-input" value={fmt(article.prix_achat + (article.frais_annexes || 0))} disabled />
-                    <p style={{ fontSize: 11, color: "var(--muted)", margin: "4px 2px 0" }}>{t("articles.coutAchatVerrouilleNote")}</p>
-                  </div>
-                ) : (
-                  <>
-                    <PrixAchatConvertible
-                      t={t}
-                      label={t("articles.prixAchatLabel")}
-                      placeholder={t("articles.prixAchatPlaceholder")}
-                      value={editForm.prix_achat}
-                      onValueChange={(v) => setEditForm({ ...editForm, prix_achat: v })}
-                      tauxDefaut={business?.taux_change_valeur}
-                      deviseDefaut={business?.taux_change_devise}
-                    />
-                    <div className="sb-field">
-                      <label>{t("articles.fraisAnnexesLabel")}</label>
-                      <input
-                        className="sb-input"
-                        placeholder={t("articles.fraisAnnexesPlaceholder")}
-                        type="number"
-                        value={editForm.frais_annexes}
-                        onChange={(e) => setEditForm({ ...editForm, frais_annexes: e.target.value })}
-                      />
-                    </div>
-                  </>
-                )}
-                <div className="sb-field">
-                  <label>{t("articles.prixVenteLabel")}</label>
-                  <input
-                    className="sb-input"
-                    placeholder={t("articles.prixVentePlaceholder")}
-                    type="number"
-                    value={editForm.prix_vente}
-                    onChange={(e) => setEditForm({ ...editForm, prix_vente: e.target.value })}
-                  />
-                  <p style={{ fontSize: 11, color: "var(--muted)", margin: "4px 2px 0" }}>{t("articles.prixVenteVideNote")}</p>
-                </div>
-                <div className="sb-field">
-                  <label>{t("articles.seuilLabel")}</label>
-                  <input
-                    className="sb-input"
-                    placeholder={t("articles.seuilPlaceholder")}
-                    type="number"
-                    value={editForm.seuil}
-                    onChange={(e) => setEditForm({ ...editForm, seuil: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="sb-field">
-                <label>{t("articles.stockActuelLabel")}</label>
-                <input
-                  className="sb-input"
-                  placeholder={t("articles.stockActuelPlaceholder")}
-                  type="number"
-                  min={0}
-                  value={editForm.stock}
-                  onChange={(e) => setEditForm({ ...editForm, stock: e.target.value })}
-                />
-                <p style={{ fontSize: 11, color: "var(--muted)", margin: 0 }}>{t("articles.stockActuelNote")}</p>
-              </div>
-              <ImageUploadField
-                label={t("articles.photoLabel")}
-                businessId={business.id}
-                value={editForm.image_url}
-                onChange={(url) => setEditForm((f) => ({ ...f, image_url: url }))}
-              />
-              {editError && <p style={{ fontSize: 12, color: "var(--coral)", margin: 0 }}>{editError}</p>}
-              <button className="sb-btn sb-btn-emerald" type="submit" style={{ justifyContent: "center" }}>
-                <CheckCircle2 size={14} /> {t("articles.saveEdits")}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

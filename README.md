@@ -5201,7 +5201,55 @@ automatiquement après confirmation — même principe que
 textes foncés fixes quel que soit le thème, comme tous les documents de ce
 type).
 
-## Limitations connues / suite
+## Formulaires en pages complètes (plus de fenêtres flottantes)
+
+Toute fenêtre flottante (modale, popup, feuille du bas) contenant un
+**formulaire** — un ou plusieurs champs de saisie, une liste de choix, un
+sélecteur d'article — a été remplacée par une page complète dédiée : en-tête
+avec lien de retour + titre (`components/FormPageHeader.js`), champs pleine
+largeur, bouton d'action principal en bas. Validation : retour automatique à
+l'écran d'origine avec les données à jour (simple `router.push()`, comme
+`app/(app)/commandes/[id]/retour/page.js` le faisait déjà). Retour/Annuler :
+rien n'est enregistré ; si le formulaire contient une saisie non vide, une
+confirmation (`common.quitterSansEnregistrerConfirm`) prévient avant de
+quitter — jamais sur le bouton natif de retour du navigateur/téléphone,
+seulement sur le lien de retour propre à la page. Logique métier, double-clic
+et contrôles de validation strictement identiques à l'ancienne modale dans
+chaque cas ; seule la présentation change.
+
+Pages créées : `achats/commandes/[id]/ligne/nouvelle`,
+`achats/commandes/[id]/paiement`, `achats/commandes/[id]/remboursement`,
+`achats/fournisseurs/nouveau`, `achats/fournisseurs/[id]/modifier`,
+`achats/[id]/ligne/nouvelle`, `articles/nouveau`, `articles/[id]/modifier`,
+`articles/[id]/reapprovisionner`, `inventaire/nouvelle`,
+`tresorerie/caisse/initialiser`, `tresorerie/caisse/geste/[type]` (apport,
+prélèvement, dîme — une seule page paramétrée), `clients/[id]/modifier`,
+`commandes/[id]/acompte`, `commandes/[id]/modifier`,
+`admin/commercants/[id]/rejeter`, `admin/commercants/[id]/supprimer`.
+
+**Restent inchangées, volontairement** : les confirmations simples sans
+aucun champ (`components/ConfirmDialog.js` : déconnexion, désactivation
+d'article/client/fournisseur, régénération de clé API, avertissement de
+stock modifié en inventaire) ; les aperçus avant impression
+(`components/PrintPreviewModal.js`) ; la réception pré-remplie depuis une
+commande fournisseur (« Réceptionner », déjà une page complète avant ce
+changement — seules les fenêtres ouvertes par-dessus elle étaient
+concernées) ; les deux micro-modales de `app/(app)/commandes/[id]/retour/
+page.js` (déjà une page dédiée elle-même, même principe que
+« Réceptionner ») ; la saisie des quantités comptées et des ajustements en
+inventaire, qui sont déjà des champs en ligne dans un tableau, jamais des
+fenêtres flottantes ; les formulaires déjà inline sur une page (nouveau
+client, nouvelle commande...), qui n'étaient pas des fenêtres flottantes au
+sens de cette règle.
+
+Deux cas limites assumés : la confirmation de suppression définitive d'un
+commerçant (`admin/commercants/[id]/supprimer`) comportait déjà une saisie
+(retaper le nom de la boutique) servant uniquement à sécuriser une action
+irréversible, jamais à saisir une donnée métier — convertie en page complète
+par application littérale de la règle (présence d'un champ), même si son
+rôle reste celui d'une double confirmation.
+
+
 
 - **Sécurité RLS à durcir avant la mise en prod payante** : la policy
   `businesses for all using (owner_id = auth.uid())` du schéma autorise un

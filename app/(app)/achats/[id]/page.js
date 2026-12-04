@@ -9,28 +9,11 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, dateLocale, tronquerMilieuNom } from "@/lib/format";
 import { t as tBase } from "@/lib/i18n";
-import { UNITES } from "@/lib/constants";
 import PrintPreviewModal from "@/components/PrintPreviewModal";
-import ArticleSelect from "@/components/ArticleSelect";
 import ClearableInput from "@/components/ClearableInput";
-import ImageUploadField from "@/components/ImageUploadField";
-import PrixAchatConvertible from "@/components/PrixAchatConvertible";
-import ArticleDuplicateSuggestions from "@/components/ArticleDuplicateSuggestions";
 
 const STATUT_BADGE_CLASS = { brouillon: "sb-badge-amber", validee: "sb-badge-emerald", annulee: "sb-badge-coral" };
 const LONGUEUR_NOM_IMPRESSION = 40;
-
-const LIGNE_VIDE = {
-  mode: "existant",
-  articleId: "",
-  nom: "",
-  categorieId: "",
-  unite: "unite",
-  imageUrl: "",
-  quantite: "1",
-  coutUnitaire: "",
-  fraisAnnexes: "",
-};
 
 export default function ReceptionDetailPage() {
   const { business } = useAuth();
@@ -42,14 +25,7 @@ export default function ReceptionDetailPage() {
 
   const [reception, setReception] = useState(undefined);
   const [lignes, setLignes] = useState([]);
-  const [articles, setArticles] = useState([]);
-  const [tousLesArticles, setTousLesArticles] = useState([]);
-  const [categories, setCategories] = useState([]);
   const [platformLogo, setPlatformLogo] = useState("");
-
-  const [ajoutOuvert, setAjoutOuvert] = useState(false);
-  const [ligneForm, setLigneForm] = useState(LIGNE_VIDE);
-  const [ligneError, setLigneError] = useState("");
 
   const [validating, setValidating] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -80,25 +56,9 @@ export default function ReceptionDetailPage() {
     let active = true;
     async function load() {
       await charger();
-      const [articlesRes, tousArticlesRes, categoriesRes, logoRes] = await Promise.all([
-        // Un article désactivé ne peut plus figurer dans une nouvelle
-        // réception (voir supabase-articles-actif-migration.sql) — exclu
-        // d'entrée du choix "article existant" plus bas. Le prix de vente,
-        // lui, n'a pas de sens ici : aucun filtre dessus.
-        supabase.from("articles").select("id, nom, code, unite, prix_achat, image_url").eq("business_id", business.id).eq("actif", true).order("nom"),
-        // Liste complète, désactivés compris : seules les suggestions de
-        // doublon (components/ArticleDuplicateSuggestions.js) en ont besoin,
-        // pour signaler un désactivé plutôt que de le laisser silencieusement
-        // absent des suggestions pendant la saisie d'un nouvel article.
-        supabase.from("articles").select("id, nom, code, unite, image_url, stock, actif").eq("business_id", business.id).order("nom"),
-        supabase.from("categories").select("*").eq("business_id", business.id).order("nom"),
-        supabase.from("parametres_globaux").select("logo_url").limit(1).maybeSingle(),
-      ]);
+      const { data } = await supabase.from("parametres_globaux").select("logo_url").limit(1).maybeSingle();
       if (!active) return;
-      setArticles(articlesRes.data || []);
-      setTousLesArticles(tousArticlesRes.data || []);
-      setCategories(categoriesRes.data || []);
-      setPlatformLogo(logoRes.data?.logo_url || "");
+      setPlatformLogo(data?.logo_url || "");
     }
     load();
     return () => {
@@ -120,57 +80,6 @@ export default function ReceptionDetailPage() {
     const seule = nouvellesLignes[0];
     await supabase.from("reception_lignes").update({ frais_annexes: reception.frais_total }).eq("id", seule.id);
     await supabase.from("receptions").update({ frais_groupes: false, frais_total: 0 }).eq("id", reception.id);
-  }
-
-  function ouvrirAjoutLigne() {
-    setLigneForm(LIGNE_VIDE);
-    setLigneError("");
-    setAjoutOuvert(true);
-  }
-
-  async function ajouterLigne() {
-    const qte = Number(ligneForm.quantite);
-    const cout = Number(ligneForm.coutUnitaire) || 0;
-    if (!qte || qte <= 0) {
-      setLigneError(t("achats.quantiteInvalideError"));
-      return;
-    }
-    if (ligneForm.mode === "existant" && !ligneForm.articleId) {
-      setLigneError(t("achats.articleRequisError"));
-      return;
-    }
-    if (ligneForm.mode === "nouveau" && !ligneForm.nom.trim()) {
-      setLigneError(t("achats.nomNouvelArticleRequiredError"));
-      return;
-    }
-
-    const payload = {
-      reception_id: reception.id,
-      quantite: qte,
-      cout_unitaire: cout,
-      frais_annexes: reception.frais_groupes ? 0 : Number(ligneForm.fraisAnnexes) || 0,
-    };
-    if (ligneForm.mode === "existant") {
-      payload.article_id = ligneForm.articleId;
-    } else {
-      payload.nom_nouvel_article = ligneForm.nom.trim();
-      payload.categorie_id = ligneForm.categorieId || null;
-      payload.unite = ligneForm.unite || "unite";
-      payload.image_url = ligneForm.imageUrl || null;
-      // Jamais de prix de vente ici (voir supabase-articles-prix-vente-
-      // migration.sql) : il se renseigne désormais uniquement depuis la
-      // carte de l'article, après coup — un trigger refuse toute tentative
-      // de renseigner reception_lignes.prix_vente, y compris un appel
-      // direct qui contournerait ce formulaire.
-    }
-
-    const { error } = await supabase.from("reception_lignes").insert(payload);
-    if (error) {
-      setLigneError(error.message);
-      return;
-    }
-    setAjoutOuvert(false);
-    await charger();
   }
 
   async function supprimerLigne(ligne) {
@@ -337,7 +246,7 @@ export default function ReceptionDetailPage() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <div className="sb-section-title" style={{ margin: 0 }}>{t("achats.colLignes")}</div>
           {estBrouillon && (
-            <button className="sb-btn sb-btn-primary" onClick={ouvrirAjoutLigne}>
+            <button className="sb-btn sb-btn-primary" onClick={() => router.push(`/achats/${reception.id}/ligne/nouvelle`)}>
               <Plus size={14} /> {t("achats.ajouterLigne")}
             </button>
           )}
@@ -460,125 +369,6 @@ export default function ReceptionDetailPage() {
               {i < articlesCreesSansPrix.length - 1 ? "," : ""}
             </span>
           ))}
-        </div>
-      )}
-
-      {ajoutOuvert && (
-        <div className="sb-modal-overlay" onClick={() => setAjoutOuvert(false)}>
-          <div className="sb-card" style={{ width: 420, background: "var(--card)", maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
-            <div className="sb-section-title">{t("achats.ajoutLigneModalTitle")}</div>
-
-            <div className="sb-toggle-group" style={{ margin: "10px 0" }}>
-              <button className={`sb-toggle-item${ligneForm.mode === "existant" ? " active" : ""}`} onClick={() => setLigneForm({ ...LIGNE_VIDE, mode: "existant" })}>
-                {t("achats.modeArticleExistant")}
-              </button>
-              <button className={`sb-toggle-item${ligneForm.mode === "nouveau" ? " active" : ""}`} onClick={() => setLigneForm({ ...LIGNE_VIDE, mode: "nouveau" })}>
-                {t("achats.modeNouvelArticle")}
-              </button>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {ligneForm.mode === "existant" ? (
-                <div className="sb-field">
-                  <label>{t("nouvelle.articleLabel")}</label>
-                  <ArticleSelect
-                    articles={articles}
-                    value={ligneForm.articleId}
-                    onChange={(id) => setLigneForm({ ...ligneForm, articleId: id })}
-                    isDisabled={() => false}
-                    placeholder={t("nouvelle.selectArticle")}
-                    emptyLabel={t("common.aucunResultatArticle")}
-                    getLabel={(a) => `${a.code} · ${tronquerMilieuNom(a.nom, 28)}`}
-                  />
-                </div>
-              ) : (
-                <>
-                  <div className="sb-field">
-                    <label>{t("articles.nomLabel")}</label>
-                    <ClearableInput
-                      placeholder={t("articles.nomPlaceholder")}
-                      value={ligneForm.nom}
-                      onChange={(e) => setLigneForm({ ...ligneForm, nom: e.target.value })}
-                      clearLabel={t("common.clearField")}
-                    />
-                    <ArticleDuplicateSuggestions
-                      query={ligneForm.nom}
-                      articles={tousLesArticles}
-                      autresNoms={lignes.filter((l) => !l.article_id).map((l) => l.nom_nouvel_article)}
-                      onSelect={(a) => setLigneForm({ ...LIGNE_VIDE, mode: "existant", articleId: a.id, quantite: ligneForm.quantite, coutUnitaire: ligneForm.coutUnitaire, fraisAnnexes: ligneForm.fraisAnnexes })}
-                      t={t}
-                    />
-                  </div>
-                  <div className="sb-form-grid">
-                    <div className="sb-field">
-                      <label>{t("articles.categorieLabel")}</label>
-                      <select className="sb-input" value={ligneForm.categorieId} onChange={(e) => setLigneForm({ ...ligneForm, categorieId: e.target.value })}>
-                        <option value="">{t("common.sansCategorie")}</option>
-                        {categories.map((c) => (
-                          <option key={c.id} value={c.id}>{c.nom}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="sb-field">
-                      <label>{t("articles.uniteLabel")}</label>
-                      <select className="sb-input" value={ligneForm.unite} onChange={(e) => setLigneForm({ ...ligneForm, unite: e.target.value })}>
-                        {UNITES.map((u) => (
-                          <option key={u} value={u}>{uniteLabel(u)}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <ImageUploadField
-                    label={t("articles.photoLabel")}
-                    businessId={business.id}
-                    value={ligneForm.imageUrl}
-                    onChange={(url) => setLigneForm((f) => ({ ...f, imageUrl: url }))}
-                  />
-                </>
-              )}
-
-              <div className="sb-form-grid">
-                <div className="sb-field">
-                  <label>{t("achats.quantiteLabel")}</label>
-                  <input
-                    className="sb-input"
-                    type="number"
-                    min={1}
-                    value={ligneForm.quantite}
-                    onChange={(e) => setLigneForm({ ...ligneForm, quantite: e.target.value })}
-                  />
-                </div>
-                <PrixAchatConvertible
-                  t={t}
-                  label={t("achats.coutUnitaireLabel")}
-                  placeholder={t("articles.prixAchatPlaceholder")}
-                  value={ligneForm.coutUnitaire}
-                  onValueChange={(v) => setLigneForm({ ...ligneForm, coutUnitaire: v })}
-                  tauxDefaut={business?.taux_change_valeur}
-                  deviseDefaut={business?.taux_change_devise}
-                />
-              </div>
-
-              {!reception.frais_groupes && (
-                <div className="sb-field">
-                  <label>{t("achats.fraisAnnexesLigneLabel")}</label>
-                  <input
-                    className="sb-input"
-                    type="number"
-                    min={0}
-                    placeholder={t("articles.fraisAnnexesPlaceholder")}
-                    value={ligneForm.fraisAnnexes}
-                    onChange={(e) => setLigneForm({ ...ligneForm, fraisAnnexes: e.target.value })}
-                  />
-                </div>
-              )}
-
-              {ligneError && <p style={{ fontSize: 12, color: "var(--coral)", margin: 0 }}>{ligneError}</p>}
-              <button className="sb-btn sb-btn-emerald" style={{ justifyContent: "center" }} onClick={ajouterLigne}>
-                <CheckCircle2 size={14} /> {t("achats.confirmerAjoutLigne")}
-              </button>
-            </div>
-          </div>
         </div>
       )}
 
