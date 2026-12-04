@@ -25,7 +25,7 @@ export default function AchatsChooserPage() {
   if (!business?.module_achats_actif) return null;
 
   return (
-    <div>
+    <div className="sb-page-detail">
       <button className="sb-back-link" onClick={() => router.push("/stock")}>
         <ArrowLeft size={15} /> {t("stock.backToLanding")}
       </button>

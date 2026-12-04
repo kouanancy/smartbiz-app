@@ -249,7 +249,7 @@ export default function CommandeDetailPage() {
   const livree = commande.statut === "livree";
 
   return (
-    <div>
+    <div className="sb-page-detail">
       <button className="sb-back-link" onClick={() => router.push("/commandes")}>
         <ArrowLeft size={15} /> {t("commandes.detailBackToList")}
       </button>

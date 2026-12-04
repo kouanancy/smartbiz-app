@@ -371,6 +371,48 @@ a {
   border-radius: 10px;
   padding: 16px 18px;
 }
+
+/* ------------------------------------------------------------------ */
+/*  Mise en page commune sur ordinateur : colonne centrée plutôt que   */
+/*  du contenu collé à gauche d'un .sb-main qui, lui, reste élastique  */
+/*  (pas de max-width propre) pour occuper toute la largeur à côté de  */
+/*  la sidebar. Sans effet sur mobile/tablette : ces max-width ne      */
+/*  contraignent jamais rien en deçà, .sb-main garde son padding et sa */
+/*  largeur pleine comme avant. En-tête (sb-back-link/sb-h1/sb-sub) et */
+/*  carte(s) de contenu doivent partager la MÊME classe de page pour   */
+/*  rester alignés sur la même colonne.                                */
+.sb-page-form,
+.sb-page-form-lg,
+.sb-page-detail,
+.sb-page-wide {
+  margin: 0 auto;
+  width: 100%;
+}
+.sb-page-form {
+  max-width: 640px;
+}
+.sb-page-form-lg {
+  max-width: 760px;
+}
+.sb-page-detail {
+  max-width: 960px;
+}
+.sb-page-wide {
+  max-width: 1180px;
+}
+/* Bouton d'action principal d'un formulaire : pleine largeur de la     */
+/* carte sur mobile (comme avant), largeur confortable mais non étirée  */
+/* une fois la carte elle-même contenue dans sa colonne sur ordinateur. */
+.sb-form-submit {
+  width: 100%;
+  justify-content: center;
+}
+@media (min-width: 640px) {
+  .sb-form-submit {
+    width: auto;
+    min-width: 240px;
+  }
+}
 .sb-plan-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

@@ -74,7 +74,7 @@ export default function ModifierFournisseurPage() {
   if (fournisseur === null) return <p className="sb-sub">{t("fournisseurs.notFound")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={t("fournisseurs.modifier")} subtitle={fournisseur.nom} backLabel={t("fournisseurs.backToFiche")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 440 }}>
@@ -95,7 +95,7 @@ export default function ModifierFournisseurPage() {
           <textarea className="sb-input" rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </div>
         {erreur && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 14px" }}>{erreur}</p>}
-        <button className="sb-btn sb-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={enregistrer} disabled={saving || !form.nom.trim()}>
+        <button className="sb-btn sb-btn-primary sb-form-submit" onClick={enregistrer} disabled={saving || !form.nom.trim()}>
           {saving ? t("commandesFournisseurs.enregistrement") : t("fournisseurs.enregistrer")}
         </button>
       </div>

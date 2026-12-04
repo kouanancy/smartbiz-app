@@ -177,7 +177,7 @@ export default function DashboardPage() {
   if (loading) return <p className="sb-sub">{t("dashboard.loading")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-wide">
       <h1 className="sb-h1">{t("dashboard.title")}</h1>
       <p className="sb-sub">{t("dashboard.subtitle")}</p>
 

@@ -58,7 +58,7 @@ export default function RemboursementCommandeFournisseurPage() {
   if (commande === null) return <p className="sb-sub">{t("commandesFournisseurs.notFound")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={t("commandesFournisseurs.enregistrerRemboursement")} subtitle={commande.numero} backLabel={t("commandesFournisseurs.backToCommande")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 420 }}>
@@ -72,8 +72,7 @@ export default function RemboursementCommandeFournisseurPage() {
         </div>
         {erreur && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 14px" }}>{erreur}</p>}
         <button
-          className="sb-btn sb-btn-primary"
-          style={{ width: "100%", justifyContent: "center" }}
+          className="sb-btn sb-btn-primary sb-form-submit"
           onClick={valider}
           disabled={saving || !montant || Number(montant) <= 0}
         >

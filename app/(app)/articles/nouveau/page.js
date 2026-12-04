@@ -83,7 +83,7 @@ export default function NouvelArticlePage() {
   }
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={t("articles.newArticle")} backLabel={t("articles.backToList")} onBack={revenir} />
 
       <div className="sb-card sb-form-grid" style={{ maxWidth: 560 }}>

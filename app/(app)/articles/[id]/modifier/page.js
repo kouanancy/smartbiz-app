@@ -114,7 +114,7 @@ export default function ModifierArticlePage() {
   if (article === null) return <p className="sb-sub">{t("articles.detailNotFound")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={t("articles.editModalTitle")} subtitle={article.nom} backLabel={t("articles.backToFiche")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 480 }}>

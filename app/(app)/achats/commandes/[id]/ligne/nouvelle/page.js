@@ -110,7 +110,7 @@ export default function NouvelleLigneCommandeFournisseurPage() {
   if (commande === null) return <p className="sb-sub">{t("commandesFournisseurs.notFound")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={t("achats.ajoutLigneModalTitle")} subtitle={commande.numero} backLabel={t("commandesFournisseurs.backToCommande")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 480 }}>
@@ -185,7 +185,7 @@ export default function NouvelleLigneCommandeFournisseurPage() {
 
           <div className="sb-form-grid">
             <div className="sb-field">
-              <label>{t("achats.quantiteLabel")}</label>
+              <label>{t("commandesFournisseurs.quantiteLabel")}</label>
               <input className="sb-input" type="number" min={1} value={ligneForm.quantite} onChange={(e) => setLigneForm({ ...ligneForm, quantite: e.target.value })} />
             </div>
             <PrixAchatConvertible

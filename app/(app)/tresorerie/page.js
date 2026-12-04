@@ -323,7 +323,7 @@ export default function TresoreriePage() {
 
   return (
     <>
-      <div>
+      <div className="sb-page-wide">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10 }}>
           <div>
             <h1 className="sb-h1">{t("tresorerie.title")}</h1>

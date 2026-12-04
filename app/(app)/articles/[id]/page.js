@@ -161,7 +161,7 @@ export default function ArticleDetailPage() {
   const desactive = article.actif === false;
 
   return (
-    <div>
+    <div className="sb-page-detail">
       <button className="sb-back-link" onClick={() => router.push("/articles")}>
         <ArrowLeft size={15} /> {t("articles.detailBackToList")}
       </button>

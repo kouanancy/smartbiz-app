@@ -139,7 +139,7 @@ export default function CaisseJournalPage() {
 
   return (
     <>
-      <div>
+      <div className="sb-page-wide">
         <button className="sb-btn sb-btn-ghost" style={{ marginBottom: 14 }} onClick={() => router.push("/tresorerie")}>
           <ArrowLeft size={14} /> {t("common.retour")}
         </button>

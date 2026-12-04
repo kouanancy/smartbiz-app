@@ -63,7 +63,7 @@ export default function PaiementsEnAttentePage() {
   }
 
   return (
-    <div>
+    <div className="sb-page-wide">
       <button className="sb-back-link" onClick={() => router.push("/admin")}>
         <ArrowLeft size={15} /> {t("admin.detailBackToList")}
       </button>

@@ -125,7 +125,7 @@ export default function NouvelleLigneReceptionPage() {
   if (reception === null) return <p className="sb-sub">{t("achats.detailNotFound")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={t("achats.ajoutLigneModalTitle")} subtitle={reception.numero} backLabel={t("achats.backToReception")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 480 }}>

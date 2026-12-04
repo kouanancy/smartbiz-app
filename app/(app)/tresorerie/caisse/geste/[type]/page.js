@@ -85,7 +85,7 @@ export default function GesteCaissePage() {
   if (!type) return null;
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={titre} backLabel={t("common.retour")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 420 }}>
@@ -111,8 +111,7 @@ export default function GesteCaissePage() {
         {erreur && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 12px" }}>{erreur}</p>}
 
         <button
-          className="sb-btn sb-btn-primary"
-          style={{ width: "100%", justifyContent: "center" }}
+          className="sb-btn sb-btn-primary sb-form-submit"
           onClick={valider}
           disabled={saving || !montant || Number(montant) <= 0}
         >

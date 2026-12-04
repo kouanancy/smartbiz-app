@@ -131,7 +131,7 @@ export default function CommandesPage() {
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   return (
-    <div>
+    <div className="sb-page-wide">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10 }}>
         <div>
           <h1 className="sb-h1">{t("commandes.title")}</h1>

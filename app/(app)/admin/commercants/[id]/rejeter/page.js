@@ -75,7 +75,7 @@ export default function RejeterPaiementPage() {
   if (commercant === null || !paiementEnAttente) return null;
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={t("admin.rejeterModalTitle")} subtitle={commercant.name} backLabel={t("admin.detailBackToList")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 420 }}>
@@ -95,8 +95,8 @@ export default function RejeterPaiementPage() {
         {erreur && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 12px" }}>{erreur}</p>}
 
         <button
-          className="sb-btn"
-          style={{ width: "100%", justifyContent: "center", background: "var(--coral)", color: "#fff" }}
+          className="sb-btn sb-form-submit"
+          style={{ background: "var(--coral)", color: "#fff" }}
           onClick={valider}
           disabled={!raison.trim()}
         >

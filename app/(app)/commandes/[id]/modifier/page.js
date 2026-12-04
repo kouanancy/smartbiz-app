@@ -223,14 +223,14 @@ export default function ModifierCommandePage() {
   if (commande === null) return <p className="sb-sub">{t("commandes.detailNotFound")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-form-lg">
       <FormPageHeader
         title={t("commandes.editModalTitle", { numero: commande.numero })}
         backLabel={t("commandes.detailBackToList")}
         onBack={revenir}
       />
 
-      <div className="sb-card" style={{ maxWidth: 560 }}>
+      <div className="sb-card" style={{ maxWidth: 720 }}>
         <div className="sb-field" style={{ marginBottom: 16 }}>
           <label>{t("commandes.clienteLabel")}</label>
           <ClientSelect
@@ -387,8 +387,7 @@ export default function ModifierCommandePage() {
         {erreur && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 12px" }}>{erreur}</p>}
 
         <button
-          className="sb-btn sb-btn-emerald"
-          style={{ width: "100%", justifyContent: "center" }}
+          className="sb-btn sb-btn-emerald sb-form-submit"
           onClick={valider}
           disabled={saving || lignes.length === 0 || !clientId}
         >

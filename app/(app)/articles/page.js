@@ -319,7 +319,7 @@ export default function ArticlesPage() {
 
   return (
     <>
-    <div>
+    <div className="sb-page-wide">
       {moduleAchatsActif && (
         <button className="sb-back-link" onClick={() => router.push("/stock")}>
           <ArrowLeft size={15} /> {t("stock.backToLanding")}

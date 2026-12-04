@@ -85,7 +85,7 @@ export default function FournisseurDetailPage() {
   }
 
   return (
-    <div>
+    <div className="sb-page-detail">
       <button className="sb-back-link" onClick={() => router.push("/achats/fournisseurs")}>
         <ArrowLeft size={15} /> {t("fournisseurs.backToList")}
       </button>

@@ -28,7 +28,7 @@ export default function StockPage() {
   if (!business?.module_achats_actif) return null;
 
   return (
-    <div>
+    <div className="sb-page-detail">
       <h1 className="sb-h1">{t("stock.title")}</h1>
       <p className="sb-sub">{t("stock.subtitle")}</p>
 
