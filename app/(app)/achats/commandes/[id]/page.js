@@ -3,18 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Banknote, CheckCircle2, Download, Plus, RotateCcw, Trash2, TruckIcon, X, XCircle } from "lucide-react";
+import { ArrowLeft, Banknote, CheckCircle2, Download, Plus, RotateCcw, Trash2, TruckIcon, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, dateLocale, tronquerMilieuNom } from "@/lib/format";
 import { t as tBase } from "@/lib/i18n";
-import { UNITES } from "@/lib/constants";
 import PrintPreviewModal from "@/components/PrintPreviewModal";
-import ArticleSelect from "@/components/ArticleSelect";
-import ArticleDuplicateSuggestions from "@/components/ArticleDuplicateSuggestions";
-import ClearableInput from "@/components/ClearableInput";
-import ImageUploadField from "@/components/ImageUploadField";
-import PrixAchatConvertible from "@/components/PrixAchatConvertible";
 
 const STATUT_BADGE_CLASS = {
   brouillon: "sb-badge-amber",
@@ -25,9 +19,6 @@ const STATUT_BADGE_CLASS = {
 };
 const MODIFIABLE = ["brouillon", "commandee", "partiellement_recue"];
 const LONGUEUR_NOM_IMPRESSION = 40;
-
-const LIGNE_VIDE = { mode: "existant", articleId: "", nom: "", categorieId: "", unite: "unite", imageUrl: "", quantite: "1", coutUnitaire: "" };
-const PAIEMENT_VIDE = { montant: "", mode: "especes", type: "marchandise", note: "" };
 
 function totalCommande(commande, lignes) {
   return lignes.reduce((s, l) => s + l.quantite_commandee * l.cout_unitaire_prevu, 0) + (commande?.frais_annexes_prevus || 0);
@@ -48,32 +39,11 @@ export default function CommandeFournisseurDetailPage() {
   const [commande, setCommande] = useState(undefined);
   const [lignes, setLignes] = useState([]);
   const [paiements, setPaiements] = useState([]);
-  const [articles, setArticles] = useState([]);
-  const [tousLesArticles, setTousLesArticles] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [caisseSoldes, setCaisseSoldes] = useState(null);
   const [platformLogo, setPlatformLogo] = useState("");
-
-  const [ajoutOuvert, setAjoutOuvert] = useState(false);
-  const [ligneForm, setLigneForm] = useState(LIGNE_VIDE);
-  const [ligneError, setLigneError] = useState("");
 
   const [actionError, setActionError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const printRef = useRef(null);
-
-  const [paiementOuvert, setPaiementOuvert] = useState(false);
-  const [paiementForm, setPaiementForm] = useState(PAIEMENT_VIDE);
-  const [paiementError, setPaiementError] = useState("");
-  const [paiementSaving, setPaiementSaving] = useState(false);
-  const [prelevementPropose, setPrelevementPropose] = useState(null); // { manque } une fois le fonds insuffisant détecté
-  const [paiementCle, setPaiementCle] = useState("");
-
-  const [remboursementOuvert, setRemboursementOuvert] = useState(false);
-  const [remboursementMontant, setRemboursementMontant] = useState("");
-  const [remboursementNote, setRemboursementNote] = useState("");
-  const [remboursementError, setRemboursementError] = useState("");
-  const [remboursementCle, setRemboursementCle] = useState("");
 
   async function charger() {
     const { data: cmd } = await supabase
@@ -84,14 +54,12 @@ export default function CommandeFournisseurDetailPage() {
       .maybeSingle();
     setCommande(cmd || null);
     if (!cmd) return;
-    const [lignesRes, paiementsRes, caisseRes] = await Promise.all([
+    const [lignesRes, paiementsRes] = await Promise.all([
       supabase.from("commande_fournisseur_lignes").select("*, articles(nom, code, unite, image_url)").eq("commande_fournisseur_id", cmd.id).order("created_at", { ascending: true }),
       supabase.from("commande_fournisseur_paiements").select("*").eq("commande_fournisseur_id", cmd.id).order("created_at", { ascending: false }),
-      supabase.from("caisse_soldes").select("fonds_roulement, marge_disponible").eq("business_id", business.id).maybeSingle(),
     ]);
     setLignes(lignesRes.data || []);
     setPaiements(paiementsRes.data || []);
-    setCaisseSoldes(caisseRes.data || { fonds_roulement: 0, marge_disponible: 0 });
   }
 
   useEffect(() => {
@@ -99,17 +67,9 @@ export default function CommandeFournisseurDetailPage() {
     let active = true;
     async function load() {
       await charger();
-      const [articlesRes, tousArticlesRes, categoriesRes, logoRes] = await Promise.all([
-        supabase.from("articles").select("id, nom, code, unite, image_url").eq("business_id", business.id).eq("actif", true).order("nom"),
-        supabase.from("articles").select("id, nom, code, unite, image_url, stock, actif").eq("business_id", business.id).order("nom"),
-        supabase.from("categories").select("*").eq("business_id", business.id).order("nom"),
-        supabase.from("parametres_globaux").select("logo_url").limit(1).maybeSingle(),
-      ]);
+      const { data } = await supabase.from("parametres_globaux").select("logo_url").limit(1).maybeSingle();
       if (!active) return;
-      setArticles(articlesRes.data || []);
-      setTousLesArticles(tousArticlesRes.data || []);
-      setCategories(categoriesRes.data || []);
-      setPlatformLogo(logoRes.data?.logo_url || "");
+      setPlatformLogo(data?.logo_url || "");
     }
     load();
     return () => {
@@ -124,45 +84,6 @@ export default function CommandeFournisseurDetailPage() {
   const total = commande ? totalCommande(commande, lignes) : 0;
   const paye = payeNet(paiements);
   const resteDu = Math.max(0, total - paye);
-
-  function ouvrirAjoutLigne() {
-    setLigneForm(LIGNE_VIDE);
-    setLigneError("");
-    setAjoutOuvert(true);
-  }
-
-  async function ajouterLigne() {
-    const qte = Number(ligneForm.quantite);
-    const cout = Number(ligneForm.coutUnitaire) || 0;
-    if (!qte || qte <= 0) {
-      setLigneError(t("achats.quantiteInvalideError"));
-      return;
-    }
-    if (ligneForm.mode === "existant" && !ligneForm.articleId) {
-      setLigneError(t("achats.articleRequisError"));
-      return;
-    }
-    if (ligneForm.mode === "nouveau" && !ligneForm.nom.trim()) {
-      setLigneError(t("achats.nomNouvelArticleRequiredError"));
-      return;
-    }
-    const payload = { commande_fournisseur_id: commande.id, quantite_commandee: qte, cout_unitaire_prevu: cout };
-    if (ligneForm.mode === "existant") {
-      payload.article_id = ligneForm.articleId;
-    } else {
-      payload.nom_nouvel_article = ligneForm.nom.trim();
-      payload.categorie_id = ligneForm.categorieId || null;
-      payload.unite = ligneForm.unite || "unite";
-      payload.image_url = ligneForm.imageUrl || null;
-    }
-    const { error } = await supabase.from("commande_fournisseur_lignes").insert(payload);
-    if (error) {
-      setLigneError(error.message);
-      return;
-    }
-    setAjoutOuvert(false);
-    charger();
-  }
 
   async function supprimerLigne(ligne) {
     const { error } = await supabase.from("commande_fournisseur_lignes").delete().eq("id", ligne.id);
@@ -196,77 +117,6 @@ export default function CommandeFournisseurDetailPage() {
     const { error } = await supabase.from("commandes_fournisseurs").delete().eq("id", commande.id);
     if (error) window.alert(error.message);
     else router.push("/achats/commandes");
-  }
-
-  function ouvrirPaiement() {
-    setPaiementForm(PAIEMENT_VIDE);
-    setPaiementError("");
-    setPrelevementPropose(null);
-    setPaiementCle(crypto.randomUUID());
-    setPaiementOuvert(true);
-  }
-
-  // Avant de refuser : si le fonds de roulement seul ne couvre pas le
-  // montant, propose de prélever exactement le manque sur la marge
-  // disponible plutôt que d'échouer directement (demande explicite).
-  async function validerPaiement(prelevementMarge) {
-    const montant = Number(paiementForm.montant);
-    if (!montant || montant <= 0) return;
-    if (montant > resteDu) {
-      setPaiementError(t("commandesFournisseurs.paiementDepasseResteDu", { montant: fmt(resteDu) }));
-      return;
-    }
-    if (prelevementMarge === undefined) {
-      const manque = Math.max(0, montant - (caisseSoldes?.fonds_roulement || 0));
-      if (manque > 0) {
-        setPrelevementPropose({ manque });
-        return;
-      }
-    }
-    setPaiementError("");
-    setPaiementSaving(true);
-    const { error } = await supabase.rpc("enregistrer_paiement_fournisseur", {
-      p_commande_fournisseur_id: commande.id,
-      p_montant: montant,
-      p_mode_paiement: paiementForm.mode,
-      p_type_paiement: paiementForm.type,
-      p_prelevement_marge: prelevementMarge || 0,
-      p_note: paiementForm.note || null,
-      p_cle_idempotence: paiementCle,
-    });
-    setPaiementSaving(false);
-    if (error) {
-      setPaiementError(error.message);
-      return;
-    }
-    setPaiementOuvert(false);
-    charger();
-  }
-
-  function ouvrirRemboursement() {
-    setRemboursementMontant("");
-    setRemboursementNote("");
-    setRemboursementError("");
-    setRemboursementCle(crypto.randomUUID());
-    setRemboursementOuvert(true);
-  }
-
-  async function validerRemboursement() {
-    const montant = Number(remboursementMontant);
-    if (!montant || montant <= 0) return;
-    setRemboursementError("");
-    const { error } = await supabase.rpc("rembourser_paiement_fournisseur", {
-      p_commande_fournisseur_id: commande.id,
-      p_montant: montant,
-      p_note: remboursementNote || null,
-      p_cle_idempotence: remboursementCle,
-    });
-    if (error) {
-      setRemboursementError(error.message);
-      return;
-    }
-    setRemboursementOuvert(false);
-    charger();
   }
 
   function getElementImpression() {
@@ -307,7 +157,7 @@ export default function CommandeFournisseurDetailPage() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <div className="sb-section-title" style={{ margin: 0 }}>{t("achats.colLignes")}</div>
           {modifiable && (
-            <button className="sb-btn sb-btn-primary" onClick={ouvrirAjoutLigne}>
+            <button className="sb-btn sb-btn-primary" onClick={() => router.push(`/achats/commandes/${commande.id}/ligne/nouvelle`)}>
               <Plus size={14} /> {t("achats.ajouterLigne")}
             </button>
           )}
@@ -420,10 +270,10 @@ export default function CommandeFournisseurDetailPage() {
           <div className="sb-section-title" style={{ margin: 0 }}>{t("commandesFournisseurs.paiementsTitle")}</div>
           {!["brouillon", "annulee"].includes(commande.statut) && (
             <div style={{ display: "flex", gap: 8 }}>
-              <button className="sb-btn sb-btn-ghost" onClick={ouvrirRemboursement}>
+              <button className="sb-btn sb-btn-ghost" onClick={() => router.push(`/achats/commandes/${commande.id}/remboursement`)}>
                 <RotateCcw size={14} /> {t("commandesFournisseurs.enregistrerRemboursement")}
               </button>
-              <button className="sb-btn sb-btn-primary" onClick={ouvrirPaiement} disabled={resteDu <= 0}>
+              <button className="sb-btn sb-btn-primary" onClick={() => router.push(`/achats/commandes/${commande.id}/paiement`)} disabled={resteDu <= 0}>
                 <Banknote size={14} /> {t("commandesFournisseurs.enregistrerPaiement")}
               </button>
             </div>
@@ -460,218 +310,6 @@ export default function CommandeFournisseurDetailPage() {
           </div>
         )}
       </div>
-
-      {ajoutOuvert && (
-        <div className="sb-modal-overlay" onClick={() => setAjoutOuvert(false)}>
-          <div className="sb-card" style={{ width: 420, background: "var(--card)", maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
-            <div className="sb-section-title">{t("achats.ajoutLigneModalTitle")}</div>
-
-            <div className="sb-toggle-group" style={{ margin: "10px 0" }}>
-              <button className={`sb-toggle-item${ligneForm.mode === "existant" ? " active" : ""}`} onClick={() => setLigneForm({ ...LIGNE_VIDE, mode: "existant" })}>
-                {t("achats.modeArticleExistant")}
-              </button>
-              <button className={`sb-toggle-item${ligneForm.mode === "nouveau" ? " active" : ""}`} onClick={() => setLigneForm({ ...LIGNE_VIDE, mode: "nouveau" })}>
-                {t("achats.modeNouvelArticle")}
-              </button>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {ligneForm.mode === "existant" ? (
-                <div className="sb-field">
-                  <label>{t("nouvelle.articleLabel")}</label>
-                  <ArticleSelect
-                    articles={articles}
-                    value={ligneForm.articleId}
-                    onChange={(id) => setLigneForm({ ...ligneForm, articleId: id })}
-                    isDisabled={() => false}
-                    placeholder={t("nouvelle.selectArticle")}
-                    emptyLabel={t("common.aucunResultatArticle")}
-                    getLabel={(a) => `${a.code} · ${tronquerMilieuNom(a.nom, 28)}`}
-                  />
-                </div>
-              ) : (
-                <>
-                  <div className="sb-field">
-                    <label>{t("articles.nomLabel")}</label>
-                    <ClearableInput
-                      placeholder={t("articles.nomPlaceholder")}
-                      value={ligneForm.nom}
-                      onChange={(e) => setLigneForm({ ...ligneForm, nom: e.target.value })}
-                      clearLabel={t("common.clearField")}
-                    />
-                    <ArticleDuplicateSuggestions
-                      query={ligneForm.nom}
-                      articles={tousLesArticles}
-                      autresNoms={lignes.filter((l) => !l.article_id).map((l) => l.nom_nouvel_article)}
-                      onSelect={(a) => setLigneForm({ ...LIGNE_VIDE, mode: "existant", articleId: a.id, quantite: ligneForm.quantite, coutUnitaire: ligneForm.coutUnitaire })}
-                      t={t}
-                    />
-                  </div>
-                  <div className="sb-form-grid">
-                    <div className="sb-field">
-                      <label>{t("articles.categorieLabel")}</label>
-                      <select className="sb-input" value={ligneForm.categorieId} onChange={(e) => setLigneForm({ ...ligneForm, categorieId: e.target.value })}>
-                        <option value="">{t("common.sansCategorie")}</option>
-                        {categories.map((c) => (
-                          <option key={c.id} value={c.id}>{c.nom}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="sb-field">
-                      <label>{t("articles.uniteLabel")}</label>
-                      <select className="sb-input" value={ligneForm.unite} onChange={(e) => setLigneForm({ ...ligneForm, unite: e.target.value })}>
-                        {UNITES.map((u) => (
-                          <option key={u} value={u}>{uniteLabel(u)}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <ImageUploadField
-                    label={t("articles.photoLabel")}
-                    businessId={business.id}
-                    value={ligneForm.imageUrl}
-                    onChange={(url) => setLigneForm((f) => ({ ...f, imageUrl: url }))}
-                  />
-                </>
-              )}
-
-              <div className="sb-form-grid">
-                <div className="sb-field">
-                  <label>{t("achats.quantiteLabel")}</label>
-                  <input className="sb-input" type="number" min={1} value={ligneForm.quantite} onChange={(e) => setLigneForm({ ...ligneForm, quantite: e.target.value })} />
-                </div>
-                <PrixAchatConvertible
-                  t={t}
-                  label={t("commandesFournisseurs.coutUnitairePrevuLabel")}
-                  placeholder={t("articles.prixAchatPlaceholder")}
-                  value={ligneForm.coutUnitaire}
-                  onValueChange={(v) => setLigneForm({ ...ligneForm, coutUnitaire: v })}
-                  tauxDefaut={commande.taux_change_valeur}
-                  deviseDefaut={commande.taux_change_devise}
-                />
-              </div>
-
-              {ligneError && <p style={{ fontSize: 12, color: "var(--coral)", margin: 0 }}>{ligneError}</p>}
-              <button className="sb-btn sb-btn-emerald" style={{ justifyContent: "center" }} onClick={ajouterLigne}>
-                <CheckCircle2 size={14} /> {t("achats.confirmerAjoutLigne")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {paiementOuvert && (
-        <div className="sb-modal-overlay" onClick={() => setPaiementOuvert(false)}>
-          <div className="sb-card" style={{ width: 400, maxWidth: "95vw" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
-              <div className="sb-section-title" style={{ margin: 0 }}>{t("commandesFournisseurs.enregistrerPaiement")}</div>
-              <button onClick={() => setPaiementOuvert(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted)" }}>
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="sb-field" style={{ marginBottom: 10 }}>
-              <label>{t("commandesFournisseurs.montantLabel")}</label>
-              <input
-                className="sb-input"
-                type="number"
-                min={1}
-                max={resteDu}
-                value={paiementForm.montant}
-                onChange={(e) => {
-                  setPaiementForm({ ...paiementForm, montant: e.target.value });
-                  setPrelevementPropose(null);
-                }}
-              />
-              <p style={{ fontSize: 11, color: "var(--muted)", margin: "5px 2px 0" }}>{t("commandesFournisseurs.resteDuHint", { montant: fmt(resteDu) })}</p>
-            </div>
-            <div className="sb-form-grid" style={{ marginBottom: 10 }}>
-              <div className="sb-field" style={{ margin: 0 }}>
-                <label>{t("commandesFournisseurs.modeLabel")}</label>
-                <select className="sb-input" value={paiementForm.mode} onChange={(e) => setPaiementForm({ ...paiementForm, mode: e.target.value })}>
-                  <option value="especes">{t("commandesFournisseurs.mode.especes")}</option>
-                  <option value="mobile_money">{t("commandesFournisseurs.mode.mobile_money")}</option>
-                  <option value="virement">{t("commandesFournisseurs.mode.virement")}</option>
-                </select>
-              </div>
-              <div className="sb-field" style={{ margin: 0 }}>
-                <label>{t("commandesFournisseurs.typeLabel")}</label>
-                <select className="sb-input" value={paiementForm.type} onChange={(e) => setPaiementForm({ ...paiementForm, type: e.target.value })}>
-                  <option value="marchandise">{t("commandesFournisseurs.typePaiement.marchandise")}</option>
-                  <option value="frais_annexes">{t("commandesFournisseurs.typePaiement.frais_annexes")}</option>
-                </select>
-              </div>
-            </div>
-            <div className="sb-field" style={{ marginBottom: 14 }}>
-              <label>{t("commandesFournisseurs.noteLabel")}</label>
-              <input className="sb-input" value={paiementForm.note} onChange={(e) => setPaiementForm({ ...paiementForm, note: e.target.value })} />
-            </div>
-
-            {prelevementPropose && (
-              <div className="sb-card" style={{ background: "var(--amber-bg)", marginBottom: 14, padding: 10 }}>
-                <p style={{ fontSize: 12.5, margin: "0 0 8px" }}>
-                  {t("commandesFournisseurs.fondsInsuffisantMessage", { manque: fmt(prelevementPropose.manque), disponible: fmt(caisseSoldes?.marge_disponible || 0) })}
-                </p>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button
-                    className="sb-btn sb-btn-emerald"
-                    disabled={prelevementPropose.manque > (caisseSoldes?.marge_disponible || 0)}
-                    onClick={() => validerPaiement(prelevementPropose.manque)}
-                  >
-                    {t("commandesFournisseurs.prelever")}
-                  </button>
-                  <button className="sb-btn sb-btn-ghost" onClick={() => setPrelevementPropose(null)}>
-                    {t("commandesFournisseurs.ignorer")}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {paiementError && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 12px" }}>{paiementError}</p>}
-
-            {!prelevementPropose && (
-              <button
-                className="sb-btn sb-btn-primary"
-                style={{ width: "100%", justifyContent: "center" }}
-                onClick={() => validerPaiement(undefined)}
-                disabled={paiementSaving || !paiementForm.montant || Number(paiementForm.montant) <= 0 || Number(paiementForm.montant) > resteDu}
-              >
-                <Banknote size={14} /> {paiementSaving ? t("commandesFournisseurs.enregistrement") : t("commandesFournisseurs.confirmer")}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {remboursementOuvert && (
-        <div className="sb-modal-overlay" onClick={() => setRemboursementOuvert(false)}>
-          <div className="sb-card" style={{ width: 380, maxWidth: "95vw" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
-              <div className="sb-section-title" style={{ margin: 0 }}>{t("commandesFournisseurs.enregistrerRemboursement")}</div>
-              <button onClick={() => setRemboursementOuvert(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted)" }}>
-                <X size={16} />
-              </button>
-            </div>
-            <div className="sb-field" style={{ marginBottom: 10 }}>
-              <label>{t("commandesFournisseurs.montantLabel")}</label>
-              <input className="sb-input" type="number" min={1} value={remboursementMontant} onChange={(e) => setRemboursementMontant(e.target.value)} />
-            </div>
-            <div className="sb-field" style={{ marginBottom: 14 }}>
-              <label>{t("commandesFournisseurs.noteLabel")}</label>
-              <input className="sb-input" value={remboursementNote} onChange={(e) => setRemboursementNote(e.target.value)} />
-            </div>
-            {remboursementError && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 12px" }}>{remboursementError}</p>}
-            <button
-              className="sb-btn sb-btn-primary"
-              style={{ width: "100%", justifyContent: "center" }}
-              onClick={validerRemboursement}
-              disabled={!remboursementMontant || Number(remboursementMontant) <= 0}
-            >
-              {t("commandesFournisseurs.confirmer")}
-            </button>
-          </div>
-        </div>
-      )}
 
       <PrintPreviewModal
         open={previewOpen}

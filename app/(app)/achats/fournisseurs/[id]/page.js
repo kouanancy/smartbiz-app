@@ -3,12 +3,11 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Pencil, RotateCcw, UserX, X } from "lucide-react";
+import { ArrowLeft, Pencil, RotateCcw, UserX } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, dateLocale } from "@/lib/format";
 import { t as tBase } from "@/lib/i18n";
-import ClearableInput from "@/components/ClearableInput";
 
 const STATUT_BADGE_CLASS = {
   brouillon: "sb-badge-amber",
@@ -31,10 +30,6 @@ export default function FournisseurDetailPage() {
   const [fournisseur, setFournisseur] = useState(undefined);
   const [commandes, setCommandes] = useState([]);
   const [paiements, setPaiements] = useState([]);
-
-  const [editOpen, setEditOpen] = useState(false);
-  const [editForm, setEditForm] = useState(null);
-  const [editError, setEditError] = useState("");
 
   async function charger() {
     const { data } = await supabase.from("fournisseurs").select("*").eq("id", params.id).eq("business_id", business.id).maybeSingle();
@@ -64,31 +59,6 @@ export default function FournisseurDetailPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- charger() ferme sur business/params.id, redéfinie à chaque rendu mais toujours équivalente
   }, [business?.id, params.id]);
-
-  function ouvrirEdition() {
-    setEditForm({ nom: fournisseur.nom, telephone: fournisseur.telephone || "", pays: fournisseur.pays || "", notes: fournisseur.notes || "" });
-    setEditError("");
-    setEditOpen(true);
-  }
-
-  async function enregistrerEdition() {
-    if (!editForm.nom.trim()) return;
-    const { error } = await supabase
-      .from("fournisseurs")
-      .update({
-        nom: editForm.nom.trim(),
-        telephone: editForm.telephone.trim() || null,
-        pays: editForm.pays.trim() || null,
-        notes: editForm.notes.trim() || null,
-      })
-      .eq("id", fournisseur.id);
-    if (error) {
-      setEditError(error.message);
-      return;
-    }
-    setEditOpen(false);
-    charger();
-  }
 
   async function desactiver() {
     const { error } = await supabase.from("fournisseurs").update({ actif: false }).eq("id", fournisseur.id);
@@ -143,7 +113,7 @@ export default function FournisseurDetailPage() {
       </div>
 
       <div className="sb-detail-actions" style={{ marginBottom: 20 }}>
-        <button className="sb-btn sb-btn-ghost" onClick={ouvrirEdition}>
+        <button className="sb-btn sb-btn-ghost" onClick={() => router.push(`/achats/fournisseurs/${fournisseur.id}/modifier`)}>
           <Pencil size={15} /> {t("fournisseurs.modifier")}
         </button>
         {fournisseur.actif === false ? (
@@ -220,39 +190,6 @@ export default function FournisseurDetailPage() {
           </div>
         )}
       </div>
-
-      {editOpen && (
-        <div className="sb-modal-overlay" onClick={() => setEditOpen(false)}>
-          <div className="sb-card" style={{ width: 420, maxWidth: "95vw" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
-              <div className="sb-section-title" style={{ margin: 0 }}>{t("fournisseurs.modifier")}</div>
-              <button onClick={() => setEditOpen(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted)" }}>
-                <X size={16} />
-              </button>
-            </div>
-            <div className="sb-field" style={{ marginBottom: 10 }}>
-              <label>{t("fournisseurs.nomLabel")}</label>
-              <ClearableInput value={editForm.nom} onChange={(e) => setEditForm({ ...editForm, nom: e.target.value })} clearLabel={t("common.clearField")} />
-            </div>
-            <div className="sb-field" style={{ marginBottom: 10 }}>
-              <label>{t("fournisseurs.telephoneLabel")}</label>
-              <input className="sb-input" value={editForm.telephone} onChange={(e) => setEditForm({ ...editForm, telephone: e.target.value })} />
-            </div>
-            <div className="sb-field" style={{ marginBottom: 10 }}>
-              <label>{t("fournisseurs.paysLabel")}</label>
-              <input className="sb-input" value={editForm.pays} onChange={(e) => setEditForm({ ...editForm, pays: e.target.value })} />
-            </div>
-            <div className="sb-field" style={{ marginBottom: 14 }}>
-              <label>{t("fournisseurs.notesLabel")}</label>
-              <textarea className="sb-input" rows={2} value={editForm.notes} onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })} />
-            </div>
-            {editError && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 12px" }}>{editError}</p>}
-            <button className="sb-btn sb-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={enregistrerEdition}>
-              {t("fournisseurs.enregistrer")}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
