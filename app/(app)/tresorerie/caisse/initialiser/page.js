@@ -50,7 +50,7 @@ export default function InitialiserCaissePage() {
   }
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={t("caisse.initialiser")} backLabel={t("common.retour")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 480 }}>
@@ -105,7 +105,7 @@ export default function InitialiserCaissePage() {
 
         {erreur && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 12px" }}>{erreur}</p>}
 
-        <button className="sb-btn sb-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={valider} disabled={saving || !form.date}>
+        <button className="sb-btn sb-btn-primary sb-form-submit" onClick={valider} disabled={saving || !form.date}>
           {saving ? t("caisse.enregistrement") : t("caisse.initialiser")}
         </button>
       </div>

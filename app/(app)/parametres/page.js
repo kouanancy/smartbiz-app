@@ -393,7 +393,7 @@ export default function ParametresPage() {
   const planKey = business?.plan || "autonome";
 
   return (
-    <div>
+    <div className="sb-page-form-lg">
       <h1 className="sb-h1">{t("parametres.title")}</h1>
       <p className="sb-sub">{t("parametres.subtitle")}</p>
 

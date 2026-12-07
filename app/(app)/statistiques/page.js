@@ -66,7 +66,7 @@ export default function StatistiquesPage() {
   if (loading) return <p className="sb-sub">{t("common.loading")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-wide">
       <h1 className="sb-h1">{t("statistiques.title")}</h1>
       <p className="sb-sub">{t("statistiques.subtitle")}</p>
 

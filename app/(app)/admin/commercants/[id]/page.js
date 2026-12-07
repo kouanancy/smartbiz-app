@@ -135,7 +135,7 @@ export default function CommercantDetailPage() {
   const estMoi = commercant.owner_id === moi.owner_id;
 
   return (
-    <div>
+    <div className="sb-page-detail">
       <button className="sb-back-link" onClick={() => router.push("/admin")}>
         <ArrowLeft size={15} /> {t("admin.detailBackToList")}
       </button>

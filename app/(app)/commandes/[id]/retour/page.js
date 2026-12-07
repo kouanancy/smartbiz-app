@@ -148,7 +148,7 @@ export default function RetourCommandePage() {
   }
 
   return (
-    <div>
+    <div className="sb-page-form-lg">
       <button className="sb-back-link" onClick={() => router.push(`/commandes/${commande.id}`)}>
         <ArrowLeft size={15} /> {t("commandes.retourRetourCommande")}
       </button>

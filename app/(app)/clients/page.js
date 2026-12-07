@@ -178,7 +178,7 @@ export default function ClientsPage() {
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   return (
-    <div>
+    <div className="sb-page-wide">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
           <h1 className="sb-h1">{t("clients.title")}</h1>
@@ -207,7 +207,7 @@ export default function ClientsPage() {
       )}
 
       {showForm && (
-        <form onSubmit={submit} className="sb-card sb-form-grid" style={{ marginBottom: 18 }}>
+        <form onSubmit={submit} className="sb-card sb-form-grid" style={{ marginBottom: 18, maxWidth: 640 }}>
           <div className="sb-field" style={{ gridColumn: "1 / 3" }}>
             <label>{t("clients.nomLabel")}</label>
             <ClearableInput

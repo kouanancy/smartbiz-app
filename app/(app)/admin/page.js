@@ -259,7 +259,7 @@ export default function AdminPage() {
   if (loading) return <p className="sb-sub">{t("common.loading")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-wide">
       <h1 className="sb-h1">{t("admin.title")}</h1>
       <p className="sb-sub">{t("admin.subtitleCount", { n: businesses.length })}</p>
 

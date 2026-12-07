@@ -111,8 +111,7 @@ export default function AjouterAcomptePage() {
         {erreur && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 12px" }}>{erreur}</p>}
 
         <button
-          className="sb-btn sb-btn-primary"
-          style={{ width: "100%", justifyContent: "center" }}
+          className="sb-btn sb-btn-primary sb-form-submit"
           onClick={valider}
           disabled={saving || !montant || Number(montant) <= 0 || Number(montant) > reste}
         >

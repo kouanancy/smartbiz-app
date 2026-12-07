@@ -65,7 +65,7 @@ export default function InventairePage() {
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   return (
-    <div>
+    <div className="sb-page-wide">
       <button className="sb-back-link" onClick={() => router.push("/stock")}>
         <ArrowLeft size={15} /> {t("stock.backToLanding")}
       </button>

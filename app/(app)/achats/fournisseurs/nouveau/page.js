@@ -49,7 +49,7 @@ export default function NouveauFournisseurPage() {
   }
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={t("fournisseurs.nouveau")} backLabel={t("fournisseurs.backToList")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 440 }}>
@@ -75,7 +75,7 @@ export default function NouveauFournisseurPage() {
           <textarea className="sb-input" rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </div>
         {erreur && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 14px" }}>{erreur}</p>}
-        <button className="sb-btn sb-btn-emerald" style={{ width: "100%", justifyContent: "center" }} onClick={enregistrer} disabled={saving || !form.nom.trim()}>
+        <button className="sb-btn sb-btn-emerald sb-form-submit" onClick={enregistrer} disabled={saving || !form.nom.trim()}>
           <CheckCircle2 size={14} /> {saving ? t("commandesFournisseurs.enregistrement") : t("fournisseurs.enregistrer")}
         </button>
       </div>

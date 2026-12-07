@@ -76,7 +76,7 @@ export default function ReceptionsPage() {
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   return (
-    <div>
+    <div className="sb-page-wide">
       <button className="sb-back-link" onClick={() => router.push("/achats")}>
         <ArrowLeft size={15} /> {t("achats.backToChooser")}
       </button>

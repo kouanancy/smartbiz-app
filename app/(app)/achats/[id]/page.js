@@ -186,7 +186,7 @@ export default function ReceptionDetailPage() {
   const uniteLigne = (l) => l.articles?.unite || l.unite;
 
   return (
-    <div>
+    <div className="sb-page-detail">
       <button className="sb-back-link" onClick={() => router.push("/achats/receptions")}>
         <ArrowLeft size={15} /> {t("achats.detailBackToList")}
       </button>

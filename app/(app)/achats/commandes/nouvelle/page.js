@@ -56,7 +56,7 @@ export default function NouvelleCommandeFournisseurPage() {
   }
 
   return (
-    <div>
+    <div className="sb-page-form">
       <button className="sb-back-link" onClick={() => router.push("/achats/commandes")}>
         <ArrowLeft size={15} /> {t("commandesFournisseurs.backToList")}
       </button>
@@ -78,7 +78,7 @@ export default function NouvelleCommandeFournisseurPage() {
           </div>
         )}
         {erreur && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 12px" }}>{erreur}</p>}
-        <button className="sb-btn sb-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={creer} disabled={!fournisseurId || saving}>
+        <button className="sb-btn sb-btn-primary sb-form-submit" onClick={creer} disabled={!fournisseurId || saving}>
           <CheckCircle2 size={14} /> {saving ? t("commandesFournisseurs.creationEnCours") : t("commandesFournisseurs.creer")}
         </button>
       </div>

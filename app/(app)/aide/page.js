@@ -36,7 +36,7 @@ export default function AidePage() {
   }
 
   return (
-    <div>
+    <div className="sb-page-form">
       <h1 className="sb-h1">{t("aide.title")}</h1>
       <p className="sb-sub">{t("aide.subtitle")}</p>
 

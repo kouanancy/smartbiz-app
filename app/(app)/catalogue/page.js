@@ -141,7 +141,7 @@ export default function CataloguePage() {
   if (loading) return <p className="sb-sub">{t("common.loading")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-wide">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10 }}>
         {/* Masqué à l'impression (sb-no-print) : redondant avec le bandeau
             .sb-catalogue-banner juste en dessous (nom de la boutique +

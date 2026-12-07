@@ -403,7 +403,7 @@ export default function NouvelleCommandePage() {
   if (loading) return <p className="sb-sub">{t("common.loading")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-form-lg">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
           <h1 className="sb-h1">{t("nouvelle.title")}</h1>
@@ -908,7 +908,7 @@ export default function NouvelleCommandePage() {
           margeReelle={totalMargeReelle}
           toujoursAfficherFraisLivraison
         />
-        <button className="sb-btn sb-btn-emerald" style={{ width: "100%", justifyContent: "center", marginTop: 14 }} disabled={!peutValider} onClick={valider}>
+        <button className="sb-btn sb-btn-emerald sb-form-submit" style={{ marginTop: 14 }} disabled={!peutValider} onClick={valider}>
           <CheckCircle2 size={15} /> {saving ? t("nouvelle.enregistrement") : t("nouvelle.enregistrerConfirmer")}
         </button>
       </div>

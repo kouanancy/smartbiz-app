@@ -57,7 +57,7 @@ export default function NouvelInventairePage() {
   }
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={t("inventaire.nouvelInventaireModalTitle")} backLabel={t("inventaire.backToList")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 440 }}>

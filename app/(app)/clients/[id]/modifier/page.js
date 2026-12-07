@@ -104,7 +104,7 @@ export default function ModifierClientPage() {
   if (client === null) return <p className="sb-sub">{t("clients.detailNotFound")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={t("clients.editModalTitle")} subtitle={client.nom} backLabel={t("clients.detailBackToList")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 420 }}>

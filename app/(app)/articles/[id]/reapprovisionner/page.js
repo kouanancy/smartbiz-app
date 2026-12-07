@@ -81,7 +81,7 @@ export default function ReapprovisionnerArticlePage() {
   if (article === null) return <p className="sb-sub">{t("articles.detailNotFound")}</p>;
 
   return (
-    <div>
+    <div className="sb-page-form">
       <FormPageHeader title={t("articles.reapproModalTitle")} subtitle={tronquerMilieuNom(article.nom)} backLabel={t("articles.backToFiche")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 420 }}>
@@ -119,7 +119,7 @@ export default function ReapprovisionnerArticlePage() {
         </div>
         <p style={{ fontSize: 11, color: "var(--muted)", margin: "0 0 14px" }}>{t("articles.reapproNote")}</p>
         {erreur && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 14px" }}>{erreur}</p>}
-        <button className="sb-btn sb-btn-emerald" style={{ width: "100%", justifyContent: "center" }} onClick={valider} disabled={saving || !quantite}>
+        <button className="sb-btn sb-btn-emerald sb-form-submit" onClick={valider} disabled={saving || !quantite}>
           <CheckCircle2 size={14} /> {saving ? t("commandesFournisseurs.enregistrement") : t("articles.confirmerReappro")}
         </button>
       </div>

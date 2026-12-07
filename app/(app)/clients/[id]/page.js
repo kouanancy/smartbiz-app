@@ -126,7 +126,7 @@ export default function ClientDetailPage() {
   const desactive = client.actif === false;
 
   return (
-    <div>
+    <div className="sb-page-detail">
       <button className="sb-back-link" onClick={() => router.push("/clients")}>
         <ArrowLeft size={15} /> {t("clients.detailBackToList")}
       </button>

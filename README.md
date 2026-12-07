@@ -5249,7 +5249,36 @@ irréversible, jamais à saisir une donnée métier — convertie en page compl�
 par application littérale de la règle (présence d'un champ), même si son
 rôle reste celui d'une double confirmation.
 
+## Mise en page commune sur ordinateur (colonne centrée)
 
+Pour éviter qu'une page se colle à gauche d'un grand écran ou s'étire sur
+toute sa largeur, chaque page porte désormais une classe de colonne centrée
+(`app/globals.css`) appliquée à son conteneur racine — sans effet sur
+mobile/tablette, où ces `max-width` ne contraignent jamais rien en deçà de
+leur seuil :
+- `.sb-page-form` (640px) : formulaires simples (ajout d'une ligne,
+  paiement, remboursement, création/modification d'une fiche...).
+- `.sb-page-form-lg` (760px) : formulaires avec un tableau de lignes
+  (Nouvelle commande, modification d'une commande, page Retour).
+- `.sb-page-detail` (960px) : fiches de détail (article, client, commande,
+  réception, commande fournisseur, fournisseur, inventaire, commerçant) et
+  les pages d'accueil à cartes de choix (Stock, Achats et approvisionnement).
+- `.sb-page-wide` (1180px) : listes et tableaux de bord (tableau de bord,
+  commandes, clients, articles, réceptions, commandes fournisseurs,
+  fournisseurs, catalogue, trésorerie, caisse, inventaire, administration,
+  statistiques).
+
+En-tête (`FormPageHeader` ou le `sb-back-link`/`sb-h1`/`sb-sub` manuel) et
+carte(s) de contenu partagent toujours la même classe de page pour rester
+alignés sur une seule colonne. Le bouton d'action principal d'un formulaire
+porte la classe `.sb-form-submit` : pleine largeur de sa carte sur mobile
+(inchangé), largeur confortable mais non étirée (`min-width: 240px`, centré)
+à partir de 640px de large — remplace les boutons avec
+`style={{ width: "100%" }}` posés directement sur de grands écrans. La page
+`/parametres/formule` garde sa mise en page dédiée (`.sb-formule-inner`,
+déjà centrée à 860px) et n'a pas été touchée.
+
+## Limitations connues / suite
 
 - **Sécurité RLS à durcir avant la mise en prod payante** : la policy
   `businesses for all using (owner_id = auth.uid())` du schéma autorise un

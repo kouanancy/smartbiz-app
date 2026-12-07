@@ -158,7 +158,7 @@ export default function InventaireDetailPage() {
       : inventaire.perimetre_categorie_ids.map((id) => categorieName(id)).join(", ");
 
   return (
-    <div>
+    <div className="sb-page-detail">
       <button className="sb-back-link" onClick={() => router.push("/inventaire")}>
         <ArrowLeft size={15} /> {t("inventaire.detailBackToList")}
       </button>
