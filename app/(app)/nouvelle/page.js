@@ -403,7 +403,7 @@ export default function NouvelleCommandePage() {
   if (loading) return <p className="sb-sub">{t("common.loading")}</p>;
 
   return (
-    <div className="sb-page-form-lg">
+    <div className="sb-page-wide">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
           <h1 className="sb-h1">{t("nouvelle.title")}</h1>
@@ -416,6 +416,8 @@ export default function NouvelleCommandePage() {
 
       {saveError && <div className="sb-auth-error">{saveError}</div>}
 
+      <div className="sb-split">
+      <div className="sb-split-col-1">
       <div className="sb-card" style={{ marginBottom: 16 }}>
         <div className="sb-section-title">{t("nouvelle.step1")}</div>
         <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
@@ -670,8 +672,8 @@ export default function NouvelleCommandePage() {
                 défaut, et aucune trace de cette section n'apparaît nulle
                 part (confirmation, historique) tant qu'elle reste vide. */}
             <hr style={{ border: "none", borderTop: "1px solid var(--line)", margin: "18px 0 14px" }} />
-            <div className="sb-section-title" style={{ fontSize: 14 }}>
-              {t("nouvelle.cadeauxTitle")}
+            <div className="sb-section-title" style={{ fontSize: 14, display: "flex", alignItems: "center", gap: 6 }}>
+              <Gift size={14} /> {t("nouvelle.cadeauxTitle")}
             </div>
             <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 12px" }}>{t("nouvelle.cadeauxSub")}</p>
 
@@ -896,9 +898,67 @@ export default function NouvelleCommandePage() {
           </label>
         </div>
       )}
+      </div>
 
+      <aside className="sb-split-aside">
       <div className="sb-card">
         <div className="sb-section-title">{t("nouvelle.resume")}</div>
+
+        <div className="sb-recap-enrichi">
+          <div style={{ marginBottom: 12 }}>
+            <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-faint)", marginBottom: 4 }}>
+              {t("nouvelle.clienteLabel")}
+            </div>
+            <div style={{ fontSize: 13.5, fontWeight: 600 }}>
+              {clientSelectionne ? (
+                clientSelectionne.nom
+              ) : (
+                <span style={{ color: "var(--muted)", fontWeight: 400 }}>{t("nouvelle.recapAucuneCliente")}</span>
+              )}
+            </div>
+          </div>
+
+          {lignes.length === 0 && lignesOffertes.length === 0 ? (
+            <p className="sb-recap-vide">{t("nouvelle.recapVide")}</p>
+          ) : (
+            <>
+              {lignes.length > 0 && (
+                <div className="sb-recap-liste">
+                  {lignes.map((l) => {
+                    const art = articles.find((a) => a.id === l.articleId);
+                    return (
+                      <div className="sb-recap-ligne" key={l.articleId}>
+                        <div className="sb-thumb-upload">{art.image_url && <img src={art.image_url} alt="" />}</div>
+                        <span>{tronquerMilieuNom(art.nom, 22)}</span>
+                        <span className="sb-recap-qte">× {l.quantite}</span>
+                        <span className="sb-recap-prix">{fmt(art.prix_vente * l.quantite)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {lignesOffertes.length > 0 && (
+                <div className="sb-recap-liste">
+                  {lignesOffertes.map((l) => {
+                    const art = articles.find((a) => a.id === l.articleId);
+                    return (
+                      <div className="sb-recap-ligne" key={l.articleId}>
+                        <div className="sb-thumb-upload">{art.image_url && <img src={art.image_url} alt="" />}</div>
+                        <span>{tronquerMilieuNom(art.nom, 22)}</span>
+                        <span className="sb-recap-qte">× {l.quantite}</span>
+                        <span className="sb-badge sb-badge-amber" style={{ fontSize: 10, flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 3 }}>
+                          <Gift size={10} /> {t("nouvelle.offert")}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+          <hr style={{ border: "none", borderTop: "1px solid var(--line)", margin: "0 0 14px" }} />
+        </div>
+
         <ResumeCommandeTotaux
           t={t}
           fmt={fmt}
@@ -908,9 +968,25 @@ export default function NouvelleCommandePage() {
           margeReelle={totalMargeReelle}
           toujoursAfficherFraisLivraison
         />
+
+        {acompteChecked && (
+          <div className="sb-recap-enrichi" style={{ marginTop: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
+              <span style={{ color: "var(--muted)" }}>{t("nouvelle.recapAcompteLabel")}</span>
+              <span className="sb-mono">{fmt(Number(acompteMontant) || 0)}</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700, padding: "4px 0" }}>
+              <span>{t("nouvelle.recapResteAPayerLabel")}</span>
+              <span className="sb-mono" style={{ color: "var(--coral)" }}>{fmt(Math.max(0, totalCa - (Number(acompteMontant) || 0)))}</span>
+            </div>
+          </div>
+        )}
+
         <button className="sb-btn sb-btn-emerald sb-form-submit" style={{ marginTop: 14 }} disabled={!peutValider} onClick={valider}>
           <CheckCircle2 size={15} /> {saving ? t("nouvelle.enregistrement") : t("nouvelle.enregistrerConfirmer")}
         </button>
+      </div>
+      </aside>
       </div>
 
       {receipt && <Receipt commande={receipt} business={business} onClose={() => setReceipt(null)} />}

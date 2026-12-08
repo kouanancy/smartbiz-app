@@ -186,7 +186,7 @@ export default function ReceptionDetailPage() {
   const uniteLigne = (l) => l.articles?.unite || l.unite;
 
   return (
-    <div className="sb-page-detail">
+    <div className="sb-page-wide">
       <button className="sb-back-link" onClick={() => router.push("/achats/receptions")}>
         <ArrowLeft size={15} /> {t("achats.detailBackToList")}
       </button>
@@ -209,7 +209,8 @@ export default function ReceptionDetailPage() {
         </span>
       </div>
 
-      <div className="sb-card" style={{ marginTop: 14, marginBottom: 16 }}>
+      <div className="sb-split">
+      <div className="sb-card sb-split-col-1" style={{ marginTop: 14, marginBottom: 16 }}>
         <div className="sb-form-grid">
           <div className="sb-field">
             <label>{t("achats.fournisseurLabel")}</label>
@@ -242,7 +243,7 @@ export default function ReceptionDetailPage() {
         </div>
       </div>
 
-      <div className="sb-card" style={{ marginBottom: 16 }}>
+      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <div className="sb-section-title" style={{ margin: 0 }}>{t("achats.colLignes")}</div>
           {estBrouillon && (
@@ -317,7 +318,8 @@ export default function ReceptionDetailPage() {
         )}
       </div>
 
-      <div className="sb-card" style={{ marginBottom: 16, maxWidth: 360 }}>
+      <aside className="sb-split-aside">
+      <div className="sb-card" style={{ marginBottom: 16 }}>
         <div className="sb-section-title" style={{ fontSize: 13 }}>{t("achats.recapTitle")}</div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
           <span style={{ color: "var(--muted)" }}>{t("achats.recapTotalAchat")}</span>
@@ -371,6 +373,8 @@ export default function ReceptionDetailPage() {
           ))}
         </div>
       )}
+      </aside>
+      </div>
 
       <PrintPreviewModal
         open={previewOpen}

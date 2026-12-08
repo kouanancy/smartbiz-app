@@ -413,6 +413,119 @@ a {
     min-width: 240px;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/*  Mise en page en 2 colonnes (ordinateur ≥1024px uniquement) : volet  */
+/*  principal + volet récapitulatif, parfois fixe pendant le défilement */
+/*  (.sb-split-aside). En dessous de 1024px .sb-split reste un simple   */
+/*  bloc (display: block) : grid-column/position: sticky n'ont alors    */
+/*  aucun effet, l'empilement vertical suit l'ordre du DOM tel quel —   */
+/*  jamais besoin de dupliquer le contenu pour mobile/tablette, qui ne  */
+/*  changent donc pas. .sb-split-col-1/-2 placent un élément dans la    */
+/*  bonne colonne SANS le rendre fixe (ex. détail d'une commande) ;     */
+/*  .sb-split-aside place en plus en colonne 2 et fixe un groupe        */
+/*  d'éléments ensemble (ex. récapitulatif + actions d'une commande     */
+/*  fournisseur/réception, ou le résumé de Nouvelle commande) — chaque  */
+/*  carte du volet garde son espacement propre (déjà en marginBottom),  */
+/*  seul le groupe entier défile fixe, jamais chaque carte séparément   */
+/*  (qui se chevaucheraient sinon en sticky indépendants). Le DOM garde */
+/*  toujours son ordre d'origine (voir .sb-split-col-1 après un         */
+/*  .sb-split-aside dans le JSX) : l'auto-placement CSS Grid range      */
+/*  chaque grid-column indépendamment de cet entrelacement, testé avec  */
+/*  Playwright avant d'adopter cette approche.                          */
+.sb-split {
+  display: block;
+}
+@media (min-width: 1024px) {
+  .sb-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 24px;
+    align-items: start;
+  }
+  .sb-split-col-1 {
+    grid-column: 1;
+  }
+  .sb-split-col-2 {
+    grid-column: 2;
+  }
+  .sb-split-aside {
+    grid-column: 2;
+    position: sticky;
+    top: 20px;
+  }
+}
+
+/* Mini-liste d'articles du récapitulatif (Nouvelle commande) — miniature
+   36px déjà utilisée ailleurs (.sb-thumb-upload), nom tronqué au milieu
+   (lib/format.js tronquerMilieuNom) plutôt que l'ellipsis CSS habituel
+   (.sb-nom-tronque), pour rester cohérent avec les tableaux de lignes
+   déjà présents sur cette page. Hauteur plafonnée + défilement interne
+   seulement si beaucoup d'articles : les totaux et le bouton de
+   validation, eux, restent toujours visibles sans avoir à faire défiler
+   quoi que ce soit.*/
+.sb-recap-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 10px 0 14px;
+  padding-right: 2px;
+}
+.sb-recap-ligne {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.sb-recap-ligne > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.sb-recap-qte {
+  color: var(--muted);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+.sb-recap-prix {
+  font-family: "IBM Plex Mono", monospace;
+  font-weight: 600;
+  flex-shrink: 0;
+  min-width: 64px;
+  text-align: right;
+}
+.sb-recap-vide {
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: center;
+  padding: 16px 0;
+}
+/* Habillage desktop uniquement du récapitulatif enrichi (cliente, listes
+   d'articles/cadeaux) : sur mobile/tablette, la carte Résumé reste
+   exactement celle d'aujourd'hui (totaux + bouton), inchangée. */
+.sb-recap-enrichi {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .sb-recap-enrichi {
+    display: block;
+  }
+}
+
+/* Grille de cartes-chiffres à 4 colonnes égales, réservée à l'ordinateur
+   (≥1024px) : en dessous, .sb-grid-stats garde ses propres règles
+   responsives existantes (2 puis 1 colonne). Corrige au passage une
+   grille à 4 cartes qui, sans cette classe, tombait dans les 3 colonnes
+   par défaut de .sb-grid-stats (CaisseSection) et remplace l'ancien
+   style en ligne de la page Administration, qui forçait 4 colonnes même
+   sur téléphone. */
+@media (min-width: 1024px) {
+  .sb-grid-stats-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
 .sb-plan-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

@@ -74,7 +74,7 @@ export default function CaisseSection() {
         </Link>
       </div>
 
-      <div className="sb-grid-stats" style={{ marginBottom: 14 }}>
+      <div className="sb-grid-stats sb-grid-stats-4" style={{ marginBottom: 14 }}>
         <div className="sb-card">
           <div className="sb-stat-label">{t("caisse.fondsRoulement")}</div>
           <div className="sb-stat-value" style={{ fontSize: 20 }}>{fmt(soldes.fonds_roulement)}</div>

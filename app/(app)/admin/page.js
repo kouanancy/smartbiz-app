@@ -297,7 +297,7 @@ export default function AdminPage() {
           </div>
         </div>
 
-        <div className="sb-grid-stats" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
+        <div className="sb-grid-stats sb-grid-stats-4">
           <div className="sb-card">
             <div className="sb-stat-label">{t("admin.revenus.revenuTotal")}</div>
             <div className="sb-stat-value" style={{ color: accent }}>
