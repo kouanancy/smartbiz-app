@@ -249,7 +249,7 @@ export default function CommandeDetailPage() {
   const livree = commande.statut === "livree";
 
   return (
-    <div className="sb-page-detail">
+    <div className="sb-page-wide">
       <button className="sb-back-link" onClick={() => router.push("/commandes")}>
         <ArrowLeft size={15} /> {t("commandes.detailBackToList")}
       </button>
@@ -281,15 +281,17 @@ export default function CommandeDetailPage() {
         </div>
       </div>
 
+      <div className="sb-split">
+
       {estBoutiqueEnLigne && (
-        <div className="sb-card" style={{ marginBottom: 16, borderLeft: "3px solid var(--accent)" }}>
+        <div className="sb-card sb-split-col-1" style={{ marginBottom: 16, borderLeft: "3px solid var(--accent)" }}>
           <p style={{ fontSize: 13, margin: 0 }}>
             {t("commandes.boutiqueEnLigneInfo", { reference: commande.reference_externe })}
           </p>
         </div>
       )}
 
-      <div className="sb-card" style={{ marginBottom: 16 }}>
+      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
         <div className="sb-receipt-print-info">
           <div className="sb-receipt-print-info-block">
             <h3>{t("receipt.printClient")}</h3>
@@ -330,7 +332,7 @@ export default function CommandeDetailPage() {
         </div>
       </div>
 
-      <div className="sb-card" style={{ marginBottom: 16 }}>
+      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
         <div className="sb-section-title" style={{ fontSize: 13 }}>
           {t("commandes.articlesTitle")}
         </div>
@@ -383,7 +385,7 @@ export default function CommandeDetailPage() {
         </div>
       </div>
 
-      <div className="sb-card">
+      <div className="sb-card sb-split-col-2" style={{ marginBottom: 16 }}>
         <ResumeCommandeTotaux
           t={t}
           fmt={fmt}
@@ -394,7 +396,7 @@ export default function CommandeDetailPage() {
         />
       </div>
 
-      <div className="sb-card">
+      <div className="sb-card sb-split-col-2" style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
           <div className="sb-section-title" style={{ margin: 0, fontSize: 13 }}>
             {t("commandes.acomptesTitle")}
@@ -478,7 +480,7 @@ export default function CommandeDetailPage() {
       </div>
 
       {retours.length > 0 && (
-        <div className="sb-card" style={{ marginBottom: 16 }}>
+        <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
           <div className="sb-section-title" style={{ fontSize: 13 }}>
             {t("commandes.retoursTitle")}
           </div>
@@ -515,7 +517,7 @@ export default function CommandeDetailPage() {
         </div>
       )}
 
-      <div className="sb-detail-actions">
+      <div className="sb-detail-actions sb-split-col-2">
         {enAttente && !estBoutiqueEnLigne && (
           <button className="sb-btn sb-btn-emerald" onClick={marquerLivree} disabled={aUnAcompte && !soldee}>
             <TruckIcon size={15} /> {t("commandes.livre")}
@@ -548,10 +550,12 @@ export default function CommandeDetailPage() {
         )}
       </div>
       {enAttente && aUnAcompte && !soldee && (
-        <p style={{ fontSize: 12.5, color: "var(--coral)", marginTop: 8 }}>
+        <p className="sb-split-col-2" style={{ fontSize: 12.5, color: "var(--coral)", marginTop: 8 }}>
           {t("commandes.livraisonBloqueeAcompte", { montant: fmt(resteAPayer) })}
         </p>
       )}
+
+      </div>
 
       {receipt && <Receipt commande={receipt} business={business} onClose={() => setReceipt(null)} />}
 

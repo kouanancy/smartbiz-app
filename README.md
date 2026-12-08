@@ -5259,14 +5259,17 @@ leur seuil :
 - `.sb-page-form` (640px) : formulaires simples (ajout d'une ligne,
   paiement, remboursement, création/modification d'une fiche...).
 - `.sb-page-form-lg` (760px) : formulaires avec un tableau de lignes
-  (Nouvelle commande, modification d'une commande, page Retour).
-- `.sb-page-detail` (960px) : fiches de détail (article, client, commande,
-  réception, commande fournisseur, fournisseur, inventaire, commerçant) et
-  les pages d'accueil à cartes de choix (Stock, Achats et approvisionnement).
+  (modification d'une commande).
+- `.sb-page-detail` (960px) : fiches de détail (article, client,
+  fournisseur, inventaire, commerçant) et les pages d'accueil à cartes de
+  choix (Stock, Achats et approvisionnement), le formulaire de retour
+  (table large, pas de volet latéral).
 - `.sb-page-wide` (1180px) : listes et tableaux de bord (tableau de bord,
   commandes, clients, articles, réceptions, commandes fournisseurs,
   fournisseurs, catalogue, trésorerie, caisse, inventaire, administration,
-  statistiques).
+  statistiques), ainsi que les pages à 2 colonnes ci-dessous (Nouvelle
+  commande, détail d'une commande, d'une commande fournisseur, d'une
+  réception).
 
 En-tête (`FormPageHeader` ou le `sb-back-link`/`sb-h1`/`sb-sub` manuel) et
 carte(s) de contenu partagent toujours la même classe de page pour rester
@@ -5277,6 +5280,56 @@ porte la classe `.sb-form-submit` : pleine largeur de sa carte sur mobile
 `style={{ width: "100%" }}` posés directement sur de grands écrans. La page
 `/parametres/formule` garde sa mise en page dédiée (`.sb-formule-inner`,
 déjà centrée à 860px) et n'a pas été touchée.
+
+## Mise en page en 2 colonnes (ordinateur ≥1024px)
+
+Sur les pages où un volet récapitulatif apporte quelque chose (Nouvelle
+commande, détail d'une commande, d'une commande fournisseur, d'une
+réception), le contenu principal et ce volet vivent désormais côte à côte
+à partir de 1024px de large (`.sb-split` dans `app/globals.css`) — en
+dessous, `.sb-split` reste un simple bloc (`display: block`) et l'ordre
+d'affichage mobile/tablette ne change pas du tout.
+
+Deux façons de placer un élément dans la bonne colonne, choisies selon que
+le volet doit ou non rester fixe pendant le défilement :
+- `.sb-split-col-1`/`.sb-split-col-2` posent un élément dans la colonne 1
+  ou 2 (`grid-column`) sans le rendre fixe — utilisé sur le détail d'une
+  commande (articles/historique à gauche, résumé/acomptes/actions à
+  droite), où rien n'a besoin de rester visible au défilement.
+- `.sb-split-aside` fait la même chose et ajoute `position: sticky` — un
+  seul volet qui défile fixe, jamais chaque carte séparément (qui se
+  chevaucheraient sinon). Utilisé pour le résumé de Nouvelle commande, et
+  pour le récapitulatif + actions + paiements d'une commande
+  fournisseur/réception.
+
+Dans tous les cas, le DOM garde l'ordre d'aujourd'hui (aucune carte
+déplacée dans le code) : seul l'auto-placement CSS Grid range chaque
+`grid-column` indépendamment de l'ordre d'apparition, ce qui a été vérifié
+avec Playwright avant d'adopter cette approche — c'est ce qui permet au
+mobile/tablette de rester identique sans dupliquer le moindre contenu.
+
+Nouvelle commande va plus loin : son volet (`.sb-recap-enrichi`, affiché
+uniquement à partir de 1024px) ajoute la cliente choisie, la liste des
+articles/cadeaux (miniature, nom tronqué au milieu, quantité, prix — les
+mêmes informations que les tableaux de saisie, jamais recalculées
+séparément) et, avec un acompte, l'acompte et le reste à payer — un pur
+affichage dérivé des variables déjà calculées par la page (`totalCa`,
+`acompteMontant`), jamais un second calcul des totaux. En dessous de
+1024px, la carte Résumé reste exactement celle d'aujourd'hui (totaux +
+bouton), sans la liste d'articles ni la cliente.
+
+Le titre « Cadeaux offerts » n'a plus l'emoji 🎁 : remplacé par l'icône
+`Gift` (lucide-react), déjà utilisée sur le bouton « Offrir ».
+
+`CaisseSection` (4 cartes-chiffres) et le tableau de bord Revenus de
+l'Administration (4 cartes) utilisent désormais `.sb-grid-stats-4`, qui ne
+force 4 colonnes qu'à partir de 1024px — la grille à 4 cartes de
+`CaisseSection` tombait auparavant dans les 3 colonnes par défaut de
+`.sb-grid-stats`, et le style en ligne de l'Administration forçait 4
+colonnes même sur téléphone (corrigé au passage). Le tableau de bord
+(`/dashboard`) garde ses 3 cartes-chiffres telles quelles : il n'affiche
+que 3 indicateurs réels (CA, marge, clientes), une 4ᵉ colonne resterait
+vide sans ajouter de donnée inventée.
 
 ## Limitations connues / suite
 
