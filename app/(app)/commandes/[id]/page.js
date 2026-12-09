@@ -18,7 +18,7 @@ const STATUT_BADGE_CLASS = {
 };
 
 const COMMANDE_SELECT =
-  "*, clients(nom, telephone, adresse, email), commande_lignes(id, article_id, quantite, prix_vente, prix_achat, frais_annexes, offert, articles(nom, unite, image_url)), commande_acomptes(id, montant, mode_paiement, date_versement, statut, created_at), retours(id, numero, created_at, montant, mode_remboursement, retour_lignes(commande_ligne_id, article_id, quantite, montant, articles(nom)))";
+  "*, clients(nom, telephone, adresse, email), commande_lignes(id, article_id, quantite, prix_vente, prix_achat, frais_annexes, offert, articles(nom, unite, image_url)), commande_acomptes(id, montant, mode_paiement, date_versement, statut, rembourse_le, created_at), retours(id, numero, created_at, montant, mode_remboursement, retour_lignes(commande_ligne_id, article_id, quantite, montant, articles(nom)))";
 
 // Un acompte "remboursé" (uniquement après annulation de la commande, voir
 // supabase-commande-acomptes-migration.sql) n'est jamais compté comme
@@ -118,7 +118,7 @@ export default function CommandeDetailPage() {
       paiement_mode: commande.paiement_mode,
       paiement_operateur: commande.paiement_operateur,
       paye_totalite: commande.paye_totalite,
-      acompteVerse: totalAcompteVerse(commande),
+      acomptes: commande.commande_acomptes || [],
     });
   }
 
@@ -220,7 +220,10 @@ export default function CommandeDetailPage() {
   }
 
   const enAttente = commande.statut === "en_attente";
-  const acomptes = commande.commande_acomptes || [];
+  // Du plus ancien au plus récent — l'embed Supabase ne garantit aucun
+  // ordre particulier, trié ici plutôt que de dépendre de l'ordre de
+  // retour de la requête.
+  const acomptes = [...(commande.commande_acomptes || [])].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
   const totalAcompte = totalAcompteVerse(commande);
   const resteAPayer = resteAPayerArticles(commande);
   const aUnAcompte = totalAcompte > 0;
@@ -435,6 +438,11 @@ export default function CommandeDetailPage() {
                       <span className={`sb-badge ${a.statut === "verse" ? "sb-badge-emerald" : "sb-badge-coral"}`}>
                         {a.statut === "verse" ? t("commandes.acompteStatutVerse") : t("commandes.acompteStatutRembourse")}
                       </span>
+                      {a.statut === "rembourse" && a.rembourse_le && (
+                        <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 3 }}>
+                          {t("commandes.acompteRembourseLe", { date: new Date(a.rembourse_le).toLocaleDateString(dateLocale(business?.langue)) })}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
