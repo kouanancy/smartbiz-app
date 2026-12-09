@@ -78,7 +78,22 @@ export default function Receipt({ commande, business, onClose }) {
   // articles et le total à payer à la livraison restent donc deux
   // montants bien distincts, jamais mélangés dans un seul calcul comme
   // avant cette correction.
-  const acompteVerse = commande.acompteVerse || 0;
+  // commande.acomptes vient déjà calculé/transmis par l'appelant (Nouvelle
+  // commande : au plus l'acompte qui vient d'être saisi ; détail d'une
+  // commande : la liste complète de commande_acomptes) — seuls les
+  // acomptes 'verse' comptent comme déjà payés, jamais un 'rembourse'
+  // (même filtre que partout ailleurs côté app, voir totalAcompteVerse()
+  // dans app/(app)/commandes/[id]/page.js). acompteVerse (le total) reste
+  // calculé exactement de la même façon qu'avant cette page — seule la
+  // présentation change (une ligne par acompte, avec sa date, plutôt
+  // qu'un seul total agrégé).
+  // Du plus ancien au plus récent, même règle que la liste écran (voir
+  // app/(app)/commandes/[id]/page.js) — trié ici aussi plutôt que de
+  // dépendre de l'ordre déjà trié ou non de ce que transmet l'appelant.
+  const acomptesVerses = (commande.acomptes || [])
+    .filter((a) => a.statut === "verse")
+    .sort((a, b) => new Date(a.date_versement) - new Date(b.date_versement));
+  const acompteVerse = acomptesVerses.reduce((s, a) => s + a.montant, 0);
   const resteAPayerArticles = dejaPaye ? 0 : Math.max(0, commande.ca - acompteVerse);
   const totalALaLivraison = resteAPayerArticles + (commande.livraison_frais || 0);
   // Séparées une fois pour les 2 sections du document (tableau des
@@ -296,12 +311,14 @@ export default function Receipt({ commande, business, onClose }) {
                   {dejaPaye && <DejaPayeBadge t={t} />}
                 </strong>
               </div>
-              {acompteVerse > 0 && (
-                <div>
-                  <span>{t("receipt.acompteVerseLabel")}</span>
-                  <strong>− {fmt(acompteVerse)}</strong>
+              {acomptesVerses.map((a, i) => (
+                <div key={i}>
+                  <span>
+                    {t("receipt.acompteVerseLabel")} ({new Date(a.date_versement).toLocaleDateString(dateLocale(business?.langue))})
+                  </span>
+                  <strong>− {fmt(a.montant)}</strong>
                 </div>
-              )}
+              ))}
               {acompteVerse > 0 && (
                 <div>
                   <span>{t("receipt.resteAPayerArticlesLabel")}</span>

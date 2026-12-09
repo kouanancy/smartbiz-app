@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Gift, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
-import { fmt as fmtBase, tronquerMilieuNom } from "@/lib/format";
+import { fmt as fmtBase, tronquerMilieuNom, dateLocale } from "@/lib/format";
 import { OPERATEURS_MOBILE_MONEY, MODES_PAIEMENT_ACOMPTE } from "@/lib/constants";
 import { t as tBase } from "@/lib/i18n";
 import Receipt from "@/components/Receipt";
@@ -366,7 +366,7 @@ export default function NouvelleCommandePage() {
         paiement_mode: acompteChecked ? "livraison" : modePaiement,
         paiement_operateur: !acompteChecked && modePaiement === "mobile_money" ? operateur : null,
         paye_totalite: payeTotaliteFinal,
-        acompteVerse: acompteEnregistre,
+        acomptes: acompteEnregistre > 0 ? [{ montant: acompteEnregistre, mode_paiement: acompteMode, date_versement: new Date().toISOString().slice(0, 10), statut: "verse" }] : [],
       });
       // Formulaire entièrement remis à son état initial pour la prochaine
       // saisie — la commande qui vient d'être enregistrée reste consultable
@@ -972,7 +972,10 @@ export default function NouvelleCommandePage() {
         {acompteChecked && (
           <div className="sb-recap-enrichi" style={{ marginTop: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
-              <span style={{ color: "var(--muted)" }}>{t("nouvelle.recapAcompteLabel")}</span>
+              <span style={{ color: "var(--muted)" }}>
+                {t("nouvelle.recapAcompteLabel")}
+                <span style={{ fontSize: 11 }}> ({new Date().toLocaleDateString(dateLocale(business?.langue))})</span>
+              </span>
               <span className="sb-mono">{fmt(Number(acompteMontant) || 0)}</span>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700, padding: "4px 0" }}>

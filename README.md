@@ -807,6 +807,33 @@ simple `update` de `commandes.statut`. Un acompte `'rembourse'` n'est
 jamais compté `'verse'` nulle part (reste à payer, badge « Réservée »,
 ligne Trésorerie ci-dessous) : il n'est jamais comptabilisé en revenu.
 
+### Date sur chaque ligne d'acompte (versé et remboursé)
+
+`commande_acomptes.date_versement` (date de réception, `not null default
+current_date`) existe depuis la migration d'origine
+(`supabase-commande-acomptes-migration.sql`) : tous les acomptes déjà
+enregistrés l'ont donc déjà — **aucune migration ni correction
+rétroactive n'était nécessaire** pour l'afficher. Affichée en `jj/mm/aaaa`
+sur chaque ligne, triée du plus ancien au plus récent (tri côté client,
+l'ordre d'un embed Supabase n'étant pas garanti) : détail d'une commande
+(`app/(app)/commandes/[id]/page.js`, colonne Date du tableau Acomptes),
+récapitulatif de la nouvelle commande (`app/(app)/nouvelle/page.js`, date
+du jour puisque l'acompte vient d'être saisi) et confirmation
+imprimée/PDF (`components/Receipt.js`, voir ci-dessus). La page d'ajout
+d'un acompte (`app/(app)/commandes/[id]/acompte/page.js`) reste un simple
+formulaire de saisie sans historique à afficher — aucune liste n'y a été
+ajoutée. Retours et Caisse n'affichent aucune ligne d'acompte individuelle
+(seulement des agrégats) : rien à y dater.
+
+Un acompte `'rembourse'` (voir « Annulation » ci-dessus) affiche en plus,
+sous sa ligne, sa date de remboursement si elle est connue : nouvelle
+colonne additive `commande_acomptes.rembourse_le timestamptz`
+(`supabase-commande-acomptes-rembourse-le-migration.sql`), renseignée à
+`now()` uniquement par `rembourser_acomptes_a_annulation()` à partir de
+cette migration — jamais de date inventée pour l'historique. Un acompte
+déjà remboursé avant cette migration garde `rembourse_le = null` et
+n'affiche que « Remboursé », sans date.
+
 **Comptabilité inchangée** : les acomptes ne touchent ni `commandes.ca`
 ni `commandes.marge`, toujours figés à la création et comptabilisés
 uniquement à `'livree'` (voir « Commandes : cycle de vie » ci-dessus) —
@@ -817,12 +844,14 @@ acomptes `'verse'` sur des commandes encore `'en_attente'`) s'affiche à
 part des deux cartes CA total/Marge totale — jamais additionnée à l'un ou
 l'autre.
 
-**Confirmation de commande (PDF)** : quand `acompteVerse > 0` (valeur déjà
-calculée par l'appelant — `app/(app)/nouvelle/page.js`,
-`app/(app)/commandes/[id]/page.js` — jamais recalculée par
-`components/Receipt.js` lui-même, qui ne connaît la commande que par ce
-qu'on lui transmet), deux lignes s'ajoutent dans cet ordre : « Acompte
-versé » (négatif) puis **« Reste à payer (articles) »** — jamais mêlée aux
+**Confirmation de commande (PDF)** : `components/Receipt.js` reçoit
+désormais `commande.acomptes` (le tableau brut, transmis par l'appelant —
+`app/(app)/nouvelle/page.js`, `app/(app)/commandes/[id]/page.js` —
+jamais pré-sommé), et en dérive lui-même `acompteVerse` par le même filtre
+`statut === 'verse'` + `reduce` que partout ailleurs dans le code (aucun
+calcul différent, seulement une étape plus tard). Une ligne « Acompte
+versé (jj/mm/aaaa) » s'affiche pour **chaque** acompte `'verse'`, triés du
+plus ancien au plus récent, puis **« Reste à payer (articles) »** — jamais mêlée aux
 frais de livraison, voir le correctif ci-dessous. La ligne « Frais de
 livraison (à payer à la livraison) » suit, seulement si
 `commande.livraison_frais > 0` (absente pour une récupération en
