@@ -867,6 +867,46 @@ modification, les deux lignes « Acompte versé »/« Reste à payer
 (articles) » ne s'affichent jamais pour une commande payée en totalité —
 seule la ligne finale s'y affiche, à 0 + les frais de livraison éventuels.
 
+### Bouton « Envoyer sur WhatsApp » sur la confirmation de commande
+
+Dans l'aperçu avant impression de la confirmation (`components/
+PrintPreviewModal.js`), un second bouton apparaît à côté de « Télécharger
+en PDF » **uniquement** quand l'appelant passe `whatsappMessage` (seul
+`components/Receipt.js` le fait — tout autre document imprimable de Doka,
+stock/catalogue/trésorerie..., garde son pied de page à l'identique, à
+toute largeur d'écran). Au clic : télécharge le PDF par le même mécanisme
+que le bouton existant (`lib/pdfExport.js`, `telechargerPdfPourPartageManuel`
+— fenêtre réservée pour Safari avant tout await, téléchargement direct
+sinon), **jamais** `navigator.share` ici (contrairement à
+`telechargerPagesEnPdf`, resté totalement inchangé, utilisé tel quel par
+« Télécharger en PDF ») : un sélecteur de partage natif par-dessus ferait
+doublon avec l'ouverture de WhatsApp qui suit. Une fenêtre `wa.me` est
+réservée **avant** ce téléchargement (donc avant le moindre `await`) pour
+rester rattachée à l'activation utilisateur du clic — seul moyen fiable de
+lui éviter un blocage de fenêtre une fois le PDF prêt — puis redirigée
+vers `https://wa.me/<numéro>?text=<message>` (ou `https://wa.me/?text=...`
+sans contact si le numéro est absent/invalide). Un court avis s'affiche
+ensuite sous les boutons, avec la mention du numéro manquant en plus si
+besoin.
+
+Numéro normalisé par `normaliserTelephoneWhatsApp()` (`lib/format.js`),
+volontairement distincte de `toWhatsAppNumber()` déjà utilisée pour le
+numéro de support de la boutique (toujours un numéro ivoirien connu) :
+un numéro de client peut être local (10 chiffres, format ivoirien 2021,
+0 initial inclus → indicatif 225 ajouté), déjà international (`+225`,
+`0033`...) ou étranger — jamais forcé sous l'indicatif 225 dans ces deux
+derniers cas. Renvoie `null` (jamais un numéro inventé) si le résultat ne
+ressemble à aucun numéro plausible.
+
+Message pré-rempli entièrement construit via l'i18n (`receipt.
+whatsappMessage`, fr/en, vouvoiement) : prénom du client (premier mot de
+`clients.nom`), numéro de commande, total plein de la commande (articles +
+livraison, jamais réduit par un acompte), et reste à payer (`totalALaLivraison`,
+même montant que la ligne « Total à payer à la livraison » du document —
+uniquement mentionné s'il est strictement positif). Aucun montant, stock
+ou statut n'est recalculé ni modifié par ce bouton — un simple
+téléchargement puis une ouverture de lien, rien n'est écrit en base.
+
 ### Correctif : frais de livraison jamais mêlés à un acompte
 
 Un acompte ne porte **que** sur le total des articles — les frais de

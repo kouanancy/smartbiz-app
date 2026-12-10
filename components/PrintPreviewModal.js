@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download } from "lucide-react";
-import { capturerPages, telechargerPagesEnPdf } from "@/lib/pdfExport";
+import { Download, MessageCircle } from "lucide-react";
+import { capturerPages, telechargerPagesEnPdf, telechargerPdfPourPartageManuel } from "@/lib/pdfExport";
 
 // Aperçu commun à tous les documents imprimables de Doka (confirmation de
 // commande, stock, catalogue, commandes, trésorerie, réceptions d'achats,
@@ -37,6 +37,19 @@ export default function PrintPreviewModal({
   onCaptured,
   renderOptions,
   dependencies = [],
+  // Bouton « Envoyer sur WhatsApp » — additif et optionnel : n'existe que
+  // pour la confirmation de commande (components/Receipt.js), aucun autre
+  // document imprimable de Doka ne passe whatsappMessage, donc rien ne
+  // change pour eux (ni bouton, ni mise en page du pied de page). Le
+  // message est déjà entièrement construit par l'appelante (traduction,
+  // montants formatés) ; whatsappNumero est soit un numéro déjà normalisé
+  // (chiffres seulement), soit null si absent/invalide — jamais un numéro
+  // deviné ici.
+  whatsappMessage,
+  whatsappNumero,
+  labelWhatsapp = "Envoyer sur WhatsApp",
+  labelWhatsappNumeroManquant,
+  labelWhatsappTelechargementInfo,
   labelFermer = "Fermer",
   labelTelecharger = "Télécharger en PDF",
   labelTelechargement = "Téléchargement…",
@@ -48,6 +61,12 @@ export default function PrintPreviewModal({
   const [pxParMm, setPxParMm] = useState(1);
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [envoiWhatsapp, setEnvoiWhatsapp] = useState(false);
+  // Affiché seulement après un premier clic sur « Envoyer sur WhatsApp »
+  // (jamais avant) — reste affiché tant que l'aperçu est ouvert, pour
+  // laisser le temps de basculer vers WhatsApp et de joindre le PDF déjà
+  // téléchargé.
+  const [whatsappAvisVisible, setWhatsappAvisVisible] = useState(false);
   const [erreur, setErreur] = useState(null);
   const depsKey = JSON.stringify(dependencies);
 
@@ -66,6 +85,7 @@ export default function PrintPreviewModal({
       if (!open) {
         setPages(null);
         setErreur(null);
+        setWhatsappAvisVisible(false);
         return;
       }
       setLoading(true);
@@ -106,6 +126,37 @@ export default function PrintPreviewModal({
     }
   }
 
+  // Jamais navigator.share ici (voir telechargerPdfPourPartageManuel) :
+  // ce bouton ouvre lui-même WhatsApp juste après, un sélecteur de
+  // partage natif par-dessus ferait doublon. La fenêtre WhatsApp est
+  // réservée tout de suite — avant le moindre await — pour rester
+  // rattachée à l'activation utilisateur de CE clic, seul moyen fiable de
+  // lui éviter un blocage de fenêtre une fois le téléchargement du PDF
+  // (lui-même asynchrone) terminé ; elle est ensuite redirigée vers
+  // wa.me, jamais rouverte. Si le navigateur la bloque malgré tout
+  // (bloqueur de fenêtres particulièrement strict), repli sur un second
+  // essai direct avec l'URL finale plutôt que de ne rien tenter.
+  async function envoyerSurWhatsApp() {
+    if (!pages || envoiWhatsapp) return;
+    setEnvoiWhatsapp(true);
+    const fenetreWhatsApp = window.open("", "_blank");
+    try {
+      await telechargerPdfPourPartageManuel({ pages, pxParMm, nomFichier });
+    } catch (err) {
+      setErreur(messageErreur(err));
+    }
+    const url = whatsappNumero
+      ? `https://wa.me/${whatsappNumero}?text=${encodeURIComponent(whatsappMessage)}`
+      : `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`;
+    if (fenetreWhatsApp) {
+      fenetreWhatsApp.location.href = url;
+    } else {
+      window.open(url, "_blank");
+    }
+    setWhatsappAvisVisible(true);
+    setEnvoiWhatsapp(false);
+  }
+
   return (
     <div className="sb-modal-overlay" onClick={onClose}>
       <div className="sb-print-preview-card" onClick={(e) => e.stopPropagation()}>
@@ -125,19 +176,38 @@ export default function PrintPreviewModal({
             ))}
         </div>
 
-        <div className="sb-print-preview-footer">
+        <div className={`sb-print-preview-footer${whatsappMessage ? " sb-print-preview-footer-whatsapp" : ""}`}>
           <button type="button" className="sb-btn sb-btn-ghost" onClick={onClose}>
             {labelFermer}
           </button>
-          <button
-            type="button"
-            className="sb-btn sb-btn-primary"
-            onClick={telecharger}
-            disabled={!pages || loading || downloading}
-          >
-            <Download size={14} /> {downloading ? labelTelechargement : labelTelecharger}
-          </button>
+          <div className="sb-print-preview-footer-actions">
+            <button
+              type="button"
+              className="sb-btn sb-btn-primary"
+              onClick={telecharger}
+              disabled={!pages || loading || downloading}
+            >
+              <Download size={14} /> {downloading ? labelTelechargement : labelTelecharger}
+            </button>
+            {whatsappMessage && (
+              <button
+                type="button"
+                className="sb-btn sb-btn-whatsapp"
+                onClick={envoyerSurWhatsApp}
+                disabled={!pages || loading || envoiWhatsapp}
+              >
+                <MessageCircle size={14} /> {labelWhatsapp}
+              </button>
+            )}
+          </div>
         </div>
+
+        {whatsappMessage && whatsappAvisVisible && (
+          <p className="sb-print-preview-whatsapp-avis">
+            {labelWhatsappTelechargementInfo}
+            {!whatsappNumero && labelWhatsappNumeroManquant ? ` ${labelWhatsappNumeroManquant}` : ""}
+          </p>
+        )}
       </div>
     </div>
   );
