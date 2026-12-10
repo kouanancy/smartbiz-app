@@ -1038,6 +1038,68 @@ select.sb-input option {
   padding: 14px 18px;
   border-top: 1px solid var(--line);
 }
+/* Bouton « Envoyer sur WhatsApp » (confirmation de commande uniquement —
+   components/Receipt.js, seul appelant qui passe whatsappMessage à
+   PrintPreviewModal) : ce groupe ne contient le bouton WhatsApp qu'à ce
+   moment-là, mais existe pour TOUT document (vide, un seul enfant) — sans
+   flex-grow en largeur normale, il se contente d'envelopper « Télécharger
+   en PDF » (+ WhatsApp s'il existe) sans rien changer à leur position
+   groupée contre le bord droit du pied de page (déjà posée par
+   justify-content: flex-end ci-dessus), donc strictement invisible pour
+   tous les autres documents imprimables de Doka. */
+.sb-print-preview-footer-actions {
+  display: flex;
+  gap: 10px;
+}
+/* Contour plutôt que fond plein (le bouton « Télécharger en PDF » reste le
+   seul bouton plein/primaire du pied de page) — var(--emerald)/
+   var(--emerald-bg) plutôt que le vert WhatsApp recopié en dur ailleurs
+   dans l'app (aide, catalogue) : ces tokens sont déjà calibrés pour un
+   contraste correct sur var(--card) dans les deux thèmes (voir leurs
+   définitions dans :root/:root[data-theme="dark"]), contrairement à une
+   couleur fixe qui resterait identique en sombre et y perdrait du
+   contraste. */
+.sb-btn-whatsapp {
+  background: transparent;
+  color: var(--emerald);
+  border: 1px solid var(--emerald);
+}
+.sb-btn-whatsapp:hover {
+  background: var(--emerald-bg);
+}
+.sb-print-preview-whatsapp-avis {
+  margin: 0;
+  padding: 0 18px 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: right;
+}
+/* Empilement pleine largeur des deux boutons d'action (téléchargement +
+   WhatsApp) sous ce seuil — seulement quand le bouton WhatsApp existe
+   réellement (.sb-print-preview-footer-whatsapp, posée par
+   PrintPreviewModal.js uniquement si whatsappMessage est fourni) : tout
+   autre document imprimable (stock, catalogue, trésorerie...) garde son
+   pied de page à 2 boutons strictement inchangé, à toute largeur d'écran.
+   « Fermer » n'est volontairement pas étiré : seuls les deux boutons
+   d'action le sont, conformément à la demande. */
+@media (max-width: 480px) {
+  .sb-print-preview-footer-whatsapp {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sb-print-preview-footer-whatsapp .sb-print-preview-footer-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+  .sb-print-preview-footer-whatsapp .sb-print-preview-footer-actions .sb-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .sb-print-preview-whatsapp-avis {
+    text-align: left;
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /*  Visite guidée (components/OnboardingTour.js) — coachmark : anneau   */

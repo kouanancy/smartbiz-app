@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Image as ImageIcon } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
-import { fmt as fmtBase, dateLocale, tronquerMilieuNom } from "@/lib/format";
+import { fmt as fmtBase, dateLocale, tronquerMilieuNom, normaliserTelephoneWhatsApp } from "@/lib/format";
 import { t as tBase } from "@/lib/i18n";
 import PrintPreviewModal from "@/components/PrintPreviewModal";
 
@@ -96,6 +96,26 @@ export default function Receipt({ commande, business, onClose }) {
   const acompteVerse = acomptesVerses.reduce((s, a) => s + a.montant, 0);
   const resteAPayerArticles = dejaPaye ? 0 : Math.max(0, commande.ca - acompteVerse);
   const totalALaLivraison = resteAPayerArticles + (commande.livraison_frais || 0);
+  // Bouton « Envoyer sur WhatsApp » (voir components/PrintPreviewModal.js) —
+  // numéro du client normalisé une seule fois ici (jamais recalculé dans la
+  // modale, qui reste agnostique du format d'un numéro de téléphone) ;
+  // null si absent/invalide, jamais un numéro deviné. Message pré-rempli
+  // construit entièrement via l'i18n (fr/en, vouvoiement), avec les mêmes
+  // montants déjà formatés que le reste du document — « Total » est le
+  // total plein de la commande (articles + livraison), jamais réduit par
+  // un acompte déjà versé, distinct de « Reste à payer », qui reprend
+  // exactement totalALaLivraison (même montant que la ligne « Total à
+  // payer à la livraison » plus bas) et n'apparaît dans le message que
+  // s'il est strictement positif.
+  const whatsappNumero = normaliserTelephoneWhatsApp(client?.telephone);
+  const premierPrenomClient = (client?.nom || "").trim().split(/\s+/)[0] || client?.nom || "";
+  const whatsappMessage = t("receipt.whatsappMessage", {
+    nom: premierPrenomClient,
+    numero: commande.numero,
+    total: fmt(commande.ca + (commande.livraison_frais || 0)),
+    resteAPayer: totalALaLivraison > 0 ? fmt(totalALaLivraison) : "",
+    businessName: business?.name || t("common.defaultBusinessName"),
+  });
   // Séparées une fois pour les 2 sections du document (tableau des
   // articles vendus, carrés des articles offerts) : aucune trace de
   // cadeaux nulle part tant que lignesOffertes est vide — la section
@@ -183,6 +203,11 @@ export default function Receipt({ commande, business, onClose }) {
         labelGeneration={t("receipt.generationPdf")}
         labelErreur={t("receipt.pdfError")}
         labelPage={(page, total) => t("common.pageSur", { page, total })}
+        whatsappMessage={whatsappMessage}
+        whatsappNumero={whatsappNumero}
+        labelWhatsapp={t("receipt.whatsappBtn")}
+        labelWhatsappNumeroManquant={t("receipt.whatsappNumeroManquant")}
+        labelWhatsappTelechargementInfo={t("receipt.whatsappTelechargementInfo")}
       />
 
       {/* Mise en page dédiée à l'impression — pleine page A4, invisible à l'écran.
