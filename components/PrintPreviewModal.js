@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Download, MessageCircle } from "lucide-react";
-import { capturerPages, telechargerPagesEnPdf, telechargerPdfPourPartageManuel } from "@/lib/pdfExport";
+import { capturerPages, telechargerPagesEnPdf, assemblerPdfDepuisPages } from "@/lib/pdfExport";
 
 // Aperçu commun à tous les documents imprimables de Doka (confirmation de
 // commande, stock, catalogue, commandes, trésorerie, réceptions d'achats,
@@ -39,17 +39,24 @@ export default function PrintPreviewModal({
   dependencies = [],
   // Bouton « Envoyer sur WhatsApp » — additif et optionnel : n'existe que
   // pour la confirmation de commande (components/Receipt.js), aucun autre
-  // document imprimable de Doka ne passe whatsappMessage, donc rien ne
-  // change pour eux (ni bouton, ni mise en page du pied de page). Le
-  // message est déjà entièrement construit par l'appelante (traduction,
-  // montants formatés) ; whatsappNumero est soit un numéro déjà normalisé
-  // (chiffres seulement), soit null si absent/invalide — jamais un numéro
-  // deviné ici.
-  whatsappMessage,
+  // document imprimable de Doka ne passe onPreparerLienWhatsapp, donc rien
+  // ne change pour eux (ni bouton, ni mise en page du pied de page).
+  // onPreparerLienWhatsapp(pdfBlob) reste entièrement la responsabilité de
+  // l'appelante (dépose du PDF dans le bucket privé, réutilisation/
+  // création du lien public court — voir lib/confirmationsPubliques.js) :
+  // cette modale ne fait qu'assembler le PDF à partir des pages déjà
+  // capturées pour l'aperçu (même rendu que « Télécharger en PDF »,
+  // jamais une recapture) et le lui transmettre, puis construit le
+  // message final une fois le lien connu via whatsappBuildMessage(lien).
+  // whatsappNumero est soit un numéro déjà normalisé (chiffres seulement),
+  // soit null si absent/invalide — jamais un numéro deviné ici.
+  onPreparerLienWhatsapp,
+  whatsappBuildMessage,
   whatsappNumero,
   labelWhatsapp = "Envoyer sur WhatsApp",
+  labelWhatsappPreparation = "Préparation du lien…",
   labelWhatsappNumeroManquant,
-  labelWhatsappTelechargementInfo,
+  labelWhatsappErreur,
   labelFermer = "Fermer",
   labelTelecharger = "Télécharger en PDF",
   labelTelechargement = "Téléchargement…",
@@ -62,11 +69,14 @@ export default function PrintPreviewModal({
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [envoiWhatsapp, setEnvoiWhatsapp] = useState(false);
-  // Affiché seulement après un premier clic sur « Envoyer sur WhatsApp »
-  // (jamais avant) — reste affiché tant que l'aperçu est ouvert, pour
-  // laisser le temps de basculer vers WhatsApp et de joindre le PDF déjà
-  // téléchargé.
-  const [whatsappAvisVisible, setWhatsappAvisVisible] = useState(false);
+  // null tant qu'aucun clic sur « Envoyer sur WhatsApp » n'a encore
+  // abouti ou échoué ; "numero_manquant" (succès, mais sans contact
+  // présélectionné dans WhatsApp) ou "erreur" (échec de préparation du
+  // lien) ensuite — jamais les deux en même temps, un nouveau clic
+  // réussi sans erreur remet null. Séparé de `erreur` ci-dessus, qui ne
+  // concerne que la génération de l'aperçu lui-même : un échec de ce
+  // bouton ne doit jamais faire disparaître l'aperçu déjà affiché.
+  const [whatsappStatut, setWhatsappStatut] = useState(null);
   const [erreur, setErreur] = useState(null);
   const depsKey = JSON.stringify(dependencies);
 
@@ -85,7 +95,7 @@ export default function PrintPreviewModal({
       if (!open) {
         setPages(null);
         setErreur(null);
-        setWhatsappAvisVisible(false);
+        setWhatsappStatut(null);
         return;
       }
       setLoading(true);
@@ -126,35 +136,41 @@ export default function PrintPreviewModal({
     }
   }
 
-  // Jamais navigator.share ici (voir telechargerPdfPourPartageManuel) :
-  // ce bouton ouvre lui-même WhatsApp juste après, un sélecteur de
-  // partage natif par-dessus ferait doublon. La fenêtre WhatsApp est
-  // réservée tout de suite — avant le moindre await — pour rester
-  // rattachée à l'activation utilisateur de CE clic, seul moyen fiable de
-  // lui éviter un blocage de fenêtre une fois le téléchargement du PDF
-  // (lui-même asynchrone) terminé ; elle est ensuite redirigée vers
+  // Jamais navigator.share ici : ce bouton ouvre lui-même WhatsApp juste
+  // après, un sélecteur de partage natif par-dessus ferait doublon. La
+  // fenêtre WhatsApp est réservée tout de suite — avant le moindre await —
+  // pour rester rattachée à l'activation utilisateur de CE clic, seul
+  // moyen fiable de lui éviter un blocage de fenêtre une fois le PDF
+  // assemblé puis déposé (tout le reste est asynchrone : onPreparerLien-
+  // Whatsapp fait un appel réseau) ; elle est ensuite redirigée vers
   // wa.me, jamais rouverte. Si le navigateur la bloque malgré tout
-  // (bloqueur de fenêtres particulièrement strict), repli sur un second
-  // essai direct avec l'URL finale plutôt que de ne rien tenter.
+  // (bloqueur de fenêtres particulièrement strict, window.open renvoie
+  // null), repli sur un second essai direct avec l'URL finale plutôt que
+  // de ne rien tenter.
   async function envoyerSurWhatsApp() {
     if (!pages || envoiWhatsapp) return;
     setEnvoiWhatsapp(true);
+    setWhatsappStatut(null);
     const fenetreWhatsApp = window.open("", "_blank");
     try {
-      await telechargerPdfPourPartageManuel({ pages, pxParMm, nomFichier });
-    } catch (err) {
-      setErreur(messageErreur(err));
+      const blob = await assemblerPdfDepuisPages(pages, pxParMm);
+      const lien = await onPreparerLienWhatsapp(blob);
+      const message = whatsappBuildMessage(lien);
+      const url = whatsappNumero
+        ? `https://wa.me/${whatsappNumero}?text=${encodeURIComponent(message)}`
+        : `https://wa.me/?text=${encodeURIComponent(message)}`;
+      if (fenetreWhatsApp) {
+        fenetreWhatsApp.location.href = url;
+      } else {
+        window.open(url, "_blank");
+      }
+      setWhatsappStatut(whatsappNumero ? null : "numero_manquant");
+    } catch {
+      fenetreWhatsApp?.close();
+      setWhatsappStatut("erreur");
+    } finally {
+      setEnvoiWhatsapp(false);
     }
-    const url = whatsappNumero
-      ? `https://wa.me/${whatsappNumero}?text=${encodeURIComponent(whatsappMessage)}`
-      : `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`;
-    if (fenetreWhatsApp) {
-      fenetreWhatsApp.location.href = url;
-    } else {
-      window.open(url, "_blank");
-    }
-    setWhatsappAvisVisible(true);
-    setEnvoiWhatsapp(false);
   }
 
   return (
@@ -176,7 +192,7 @@ export default function PrintPreviewModal({
             ))}
         </div>
 
-        <div className={`sb-print-preview-footer${whatsappMessage ? " sb-print-preview-footer-whatsapp" : ""}`}>
+        <div className={`sb-print-preview-footer${onPreparerLienWhatsapp ? " sb-print-preview-footer-whatsapp" : ""}`}>
           <button type="button" className="sb-btn sb-btn-ghost" onClick={onClose}>
             {labelFermer}
           </button>
@@ -189,23 +205,22 @@ export default function PrintPreviewModal({
             >
               <Download size={14} /> {downloading ? labelTelechargement : labelTelecharger}
             </button>
-            {whatsappMessage && (
+            {onPreparerLienWhatsapp && (
               <button
                 type="button"
                 className="sb-btn sb-btn-whatsapp"
                 onClick={envoyerSurWhatsApp}
                 disabled={!pages || loading || envoiWhatsapp}
               >
-                <MessageCircle size={14} /> {labelWhatsapp}
+                <MessageCircle size={14} /> {envoiWhatsapp ? labelWhatsappPreparation : labelWhatsapp}
               </button>
             )}
           </div>
         </div>
 
-        {whatsappMessage && whatsappAvisVisible && (
+        {onPreparerLienWhatsapp && whatsappStatut && (
           <p className="sb-print-preview-whatsapp-avis">
-            {labelWhatsappTelechargementInfo}
-            {!whatsappNumero && labelWhatsappNumeroManquant ? ` ${labelWhatsappNumeroManquant}` : ""}
+            {whatsappStatut === "erreur" ? labelWhatsappErreur : labelWhatsappNumeroManquant}
           </p>
         )}
       </div>

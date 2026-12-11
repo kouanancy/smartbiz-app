@@ -98,6 +98,7 @@ export default function CommandeDetailPage() {
 
   function reprint() {
     setReceipt({
+      id: commande.id,
       numero: commande.numero,
       created_at: commande.created_at,
       client: commande.clients,

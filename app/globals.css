@@ -5264,3 +5264,115 @@ th.sb-nom-tronque {
   color: var(--muted);
   margin-top: 4px;
 }
+
+/* ------------------------------------------------------------------ */
+/*  Page publique courte d'une confirmation de commande                */
+/*  (app/c/[code]/page.js) — ouverte depuis le lien WhatsApp, sans      */
+/*  session. Mode clair uniquement, comme .sb-auth-screen (data-theme   */
+/*  n'est jamais posé ici : aucun script de l'app shell authentifié ne  */
+/*  tourne sur cette page) — les mêmes variables de thème sont          */
+/*  réutilisées telles quelles plutôt que des couleurs recopiées en     */
+/*  dur, elles restent simplement à leurs valeurs claires par défaut.   */
+/* ------------------------------------------------------------------ */
+.sb-confirmation-publique-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, var(--paper), var(--card-soft));
+  font-family: "Inter", sans-serif;
+  color: var(--ink);
+  padding: 28px 16px;
+}
+.sb-confirmation-publique-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 32px 28px;
+  box-shadow: 0 24px 60px rgba(46, 44, 43, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+}
+.sb-confirmation-publique-indisponible {
+  padding: 48px 28px;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+.sb-confirmation-publique-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.sb-confirmation-publique-brand img,
+.sb-confirmation-publique-logo-fallback {
+  height: 56px;
+  width: 56px;
+  border-radius: 16px;
+  object-fit: contain;
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+}
+.sb-confirmation-publique-logo-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Space Grotesk", sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--accent-text);
+}
+.sb-confirmation-publique-brand-name {
+  font-family: "Space Grotesk", sans-serif;
+  font-weight: 700;
+  font-size: 16px;
+}
+.sb-confirmation-publique-titre {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 0;
+}
+.sb-confirmation-publique-telecharger {
+  width: 100%;
+  justify-content: center;
+  padding: 12px 20px;
+  font-size: 14.5px;
+}
+/* Ratio A4 (voir .sb-print-preview-page) : l'aperçu intégré reste
+   reconnaissable comme un document, quelle que soit la largeur réelle du
+   téléphone. "si possible" (demande) : certains navigateurs mobiles
+   n'affichent pas de PDF dans un <iframe> et montrent un cadre vide ou un
+   message natif à la place — sb-confirmation-publique-apercu-repli
+   ci-dessous reste alors le seul recours, jamais bloquant puisque le
+   bouton de téléchargement au-dessus fonctionne de toute façon
+   indépendamment de ce rendu. */
+.sb-confirmation-publique-apercu {
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+.sb-confirmation-publique-apercu iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+.sb-confirmation-publique-apercu-repli {
+  font-size: 12px;
+  color: var(--text-faint);
+  margin-top: -8px;
+}
+.sb-confirmation-publique-footer {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
