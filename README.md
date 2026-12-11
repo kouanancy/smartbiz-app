@@ -871,41 +871,98 @@ seule la ligne finale s'y affiche, à 0 + les frais de livraison éventuels.
 
 Dans l'aperçu avant impression de la confirmation (`components/
 PrintPreviewModal.js`), un second bouton apparaît à côté de « Télécharger
-en PDF » **uniquement** quand l'appelant passe `whatsappMessage` (seul
-`components/Receipt.js` le fait — tout autre document imprimable de Doka,
-stock/catalogue/trésorerie..., garde son pied de page à l'identique, à
-toute largeur d'écran). Au clic : télécharge le PDF par le même mécanisme
-que le bouton existant (`lib/pdfExport.js`, `telechargerPdfPourPartageManuel`
-— fenêtre réservée pour Safari avant tout await, téléchargement direct
-sinon), **jamais** `navigator.share` ici (contrairement à
-`telechargerPagesEnPdf`, resté totalement inchangé, utilisé tel quel par
-« Télécharger en PDF ») : un sélecteur de partage natif par-dessus ferait
-doublon avec l'ouverture de WhatsApp qui suit. Une fenêtre `wa.me` est
-réservée **avant** ce téléchargement (donc avant le moindre `await`) pour
-rester rattachée à l'activation utilisateur du clic — seul moyen fiable de
-lui éviter un blocage de fenêtre une fois le PDF prêt — puis redirigée
-vers `https://wa.me/<numéro>?text=<message>` (ou `https://wa.me/?text=...`
-sans contact si le numéro est absent/invalide). Un court avis s'affiche
-ensuite sous les boutons, avec la mention du numéro manquant en plus si
-besoin.
+en PDF » **uniquement** quand l'appelant passe `onPreparerLienWhatsapp`
+(seul `components/Receipt.js` le fait — tout autre document imprimable de
+Doka, stock/catalogue/trésorerie..., garde son pied de page à l'identique,
+à toute largeur d'écran). `telechargerPagesEnPdf` (bouton « Télécharger en
+PDF ») reste totalement inchangé.
 
-Numéro normalisé par `normaliserTelephoneWhatsApp()` (`lib/format.js`),
-volontairement distincte de `toWhatsAppNumber()` déjà utilisée pour le
-numéro de support de la boutique (toujours un numéro ivoirien connu) :
-un numéro de client peut être local (10 chiffres, format ivoirien 2021,
-0 initial inclus → indicatif 225 ajouté), déjà international (`+225`,
-`0033`...) ou étranger — jamais forcé sous l'indicatif 225 dans ces deux
-derniers cas. Renvoie `null` (jamais un numéro inventé) si le résultat ne
-ressemble à aucun numéro plausible.
+**Version actuelle — lien public avec carte d'aperçu WhatsApp** (remplace
+une version précédente qui téléchargeait le PDF sur l'appareil puis
+demandait de le joindre à la main, sans aucun lien) :
+
+1. Au clic, le PDF (même rendu que « Télécharger en PDF », assemblé à
+   partir des mêmes pages déjà capturées pour l'aperçu, jamais recapturé)
+   est déposé dans le bucket Storage **privé** `confirmations-pdf`, sous
+   `<business_id>/<commande_id>.pdf` — un nouvel envoi remplace
+   simplement l'ancien (upsert), jamais d'accumulation. Voir
+   `lib/confirmationsPubliques.js` et `supabase-confirmations-publiques-
+   migration.sql`.
+2. Un lien public court est réutilisé (s'il existe déjà et n'est pas
+   expiré pour cette commande) ou créé : table `confirmations_publiques`
+   (`code` aléatoire ≥ 10 caractères, non séquentiel — `crypto.
+   getRandomValues`, alphabet sans caractères ambigus —, `commande_id`,
+   `business_id`, `pdf_path`, `expires_at` = +30 jours). RLS activée
+   **sans aucune policy pour `anon`** : un visiteur public ne peut jamais
+   lister/parcourir cette table directement, seule la boutique
+   authentifiée gère ses propres lignes.
+3. Le lien `doka.ci/c/<code>` est inséré dans le message, puis WhatsApp
+   s'ouvre sur `https://wa.me/<numéro>?text=<message>` (ou
+   `https://wa.me/?text=...` sans contact si le numéro est absent/
+   invalide, avec un avis « Aucun numéro enregistré... »). **Jamais**
+   `navigator.share` ici : un sélecteur de partage natif par-dessus
+   ferait doublon avec l'ouverture de WhatsApp. La fenêtre `wa.me` est
+   réservée **avant** le dépôt du PDF (avant le moindre `await`) pour
+   rester rattachée à l'activation utilisateur du clic — seul moyen
+   fiable de lui éviter un blocage une fois l'appel réseau terminé —,
+   avec repli sur un second essai direct si elle est bloquée malgré tout.
+   Garde anti-double-clic (`envoiWhatsapp`), état « Préparation du
+   lien… » pendant l'opération, message d'erreur dédié en cas d'échec
+   (`labelWhatsappErreur`) qui n'efface jamais l'aperçu déjà affiché.
+
+**Page publique** (`app/c/[code]/page.js`, rendue côté serveur,
+`export const dynamic = "force-dynamic"`) : volontairement hors du groupe
+de routes `app/(app)` — le seul endroit de l'app qui impose une session
+(son layout redirige vers `/login` si déconnecté ; ce projet n'a pas de
+`middleware.js`, l'authentification y est un simple contrôle côté client)
+— donc jamais concernée par cette redirection. Lit les données par
+`lire_confirmation_publique(code)`, une fonction SQL **security
+definer** paramétrée par un code exact uniquement (jamais une recherche/
+un intervalle) — seul chemin de lecture publique, qui renvoie `null` à
+la fois pour un code inconnu et pour un code expiré, **jamais de
+distinction** entre les deux. Affiche logo + nom de la boutique (repli
+sur le logo Doka, `parametres_globaux.logo_url`, si la boutique n'en a
+pas), « Votre commande {numéro} est confirmée », un bouton de
+téléchargement vers un **lien signé** de 10 minutes (`supabaseAdmin()`,
+`lib/boutiqueApi.js` — seul moyen d'obtenir une URL temporaire vers un
+fichier d'un bucket privé sans session) et un aperçu PDF en `<iframe>`
+(« si possible » — un repli textuel reste affiché en dessous, le
+téléchargement fonctionnant de toute façon indépendamment du rendu de
+l'aperçu). `robots: { index: false, follow: false }` (noindex). Carte
+Open Graph/Twitter (`og:title`, `og:description` = nom de la boutique,
+`og:image` = logo, `og:url`, `og:type`) construite dans
+`generateMetadata` ; `metadataBase` (nouveau, `app/layout.js`) permet de
+déclarer `openGraph.url` en relatif. Code inconnu ou expiré : message
+générique « Ce lien n'est plus disponible. Veuillez contacter la
+boutique. », rendu en français fixe (comme `app/login/page.js` dans la
+même situation : aucune boutique connue à ce stade pour en déduire une
+langue) — jamais le texte d'une boutique ou d'une commande réelle.
+
+**Nettoyage** : `app/api/cron/nettoyer-confirmations/route.js`, planifiée
+quotidiennement (`vercel.json`, `CRON_SECRET` — même mécanisme que
+`expiration-reminders`/`rapport-hebdo`) — lit les liens expirés, supprime
+leurs PDF via l'API Storage (une suppression SQL directe de
+`storage.objects` ne libère pas les octets), puis les lignes
+`confirmations_publiques` correspondantes.
+
+Numéro du client normalisé par `normaliserTelephoneWhatsApp()` (`lib/
+format.js`), volontairement distincte de `toWhatsAppNumber()` déjà
+utilisée pour le numéro de support de la boutique (toujours un numéro
+ivoirien connu) : un numéro de client peut être local (10 chiffres,
+format ivoirien 2021, 0 initial inclus → indicatif 225 ajouté), déjà
+international (`+225`, `0033`...) ou étranger — jamais forcé sous
+l'indicatif 225 dans ces deux derniers cas. Renvoie `null` (jamais un
+numéro inventé) si le résultat ne ressemble à aucun numéro plausible.
 
 Message pré-rempli entièrement construit via l'i18n (`receipt.
-whatsappMessage`, fr/en, vouvoiement) : prénom du client (premier mot de
-`clients.nom`), numéro de commande, total plein de la commande (articles +
-livraison, jamais réduit par un acompte), et reste à payer (`totalALaLivraison`,
-même montant que la ligne « Total à payer à la livraison » du document —
-uniquement mentionné s'il est strictement positif). Aucun montant, stock
-ou statut n'est recalculé ni modifié par ce bouton — un simple
-téléchargement puis une ouverture de lien, rien n'est écrit en base.
+whatsappMessage`, fr/en, vouvoiement), court et chaleureux, **sans aucun
+montant** (contrairement à une version intermédiaire de ce message) :
+prénom du client (premier mot de `clients.nom`), numéro de commande, le
+lien public, nom de la boutique, et une dernière phrase qui varie selon
+`commande.livraison_type` (livraison vs récupération en boutique). Aucun
+calcul, stock ou statut n'est recalculé ni modifié par ce bouton — un
+PDF déposé en lecture seule, une ligne `confirmations_publiques`, rien
+d'autre n'est écrit en base.
 
 ### Correctif : frais de livraison jamais mêlés à un acompte
 

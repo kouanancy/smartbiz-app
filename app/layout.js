@@ -6,6 +6,15 @@ const METADATA_BASE = {
   title: "Doka",
   description: "Mini ERP pour petits commerçants",
   manifest: "/manifest.webmanifest",
+  // Permet aux métadonnées de pages enfants (ex. app/c/[code]/page.js,
+  // la page publique d'une confirmation de commande partagée sur
+  // WhatsApp) de ne déclarer qu'une URL relative pour openGraph.url —
+  // Next.js la résout automatiquement contre cette base plutôt que de
+  // la laisser relative dans la carte d'aperçu. NEXT_PUBLIC_SITE_URL
+  // permet de la surcharger sur un déploiement de prévisualisation ;
+  // "doka.ci" (domaine réel, voir components/FooterSupport.js) reste le
+  // repli par défaut.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://doka.ci"),
 };
 
 // Icônes dynamiques : dépendent du logo Doka choisi par l'administratrice

@@ -355,6 +355,7 @@ export default function NouvelleCommandePage() {
       });
 
       setReceipt({
+        id: commande.id,
         numero,
         created_at: commande.created_at,
         client: clientSelectionne,

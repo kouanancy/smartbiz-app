@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/rapport-hebdo",
       "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/cron/nettoyer-confirmations",
+      "schedule": "0 5 * * *"
     }
   ]
 }
