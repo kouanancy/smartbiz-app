@@ -61,9 +61,13 @@ function buildMonthlyBuckets(commandes, retours, lang) {
     const d = new Date(c.created_at);
     const key = `${d.getFullYear()}-${d.getMonth()}`;
     const b = buckets.find((x) => x.key === key);
+    // Nets de la remise (commandes.remise_montant) — jamais comptée dans
+    // commandes.ca/commandes.marge eux-mêmes (voir README.md, section
+    // Remise), exactement comme les frais de livraison, jamais inclus ici
+    // non plus.
     if (b) {
-      b.ca += c.ca;
-      b.marge += c.marge;
+      b.ca += c.ca - (c.remise_montant || 0);
+      b.marge += c.marge - (c.remise_montant || 0);
     }
   });
   appliquerRetours(buckets, retours, (d) => `${d.getFullYear()}-${d.getMonth()}`);
@@ -85,8 +89,8 @@ function buildSemaines(commandes, retours, t) {
     const d = new Date(c.created_at);
     if (d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()) {
       const w = Math.min(weeksCount, Math.ceil(d.getDate() / 7));
-      buckets[w - 1].ca += c.ca;
-      buckets[w - 1].marge += c.marge;
+      buckets[w - 1].ca += c.ca - (c.remise_montant || 0);
+      buckets[w - 1].marge += c.marge - (c.remise_montant || 0);
     }
   });
   appliquerRetours(
@@ -124,8 +128,8 @@ function buildJoursSemaine(commandes, retours, lang) {
     const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
     const b = buckets.find((x) => x.key === key);
     if (b) {
-      b.ca += c.ca;
-      b.marge += c.marge;
+      b.ca += c.ca - (c.remise_montant || 0);
+      b.marge += c.marge - (c.remise_montant || 0);
     }
   });
   appliquerRetours(buckets, retours, (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
@@ -247,7 +251,7 @@ export default function TresoreriePage() {
       const [commandesRes, retoursRes] = await Promise.all([
         supabase
           .from("commandes")
-          .select("created_at, ca, marge")
+          .select("created_at, ca, marge, remise_montant")
           .eq("business_id", business.id)
           .eq("statut", "livree")
           .gte("created_at", depuis)

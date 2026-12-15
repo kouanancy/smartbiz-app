@@ -32,7 +32,7 @@ function buildEvolution(commandes, mode, lang, t) {
       const d = new Date(c.created_at);
       if (d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()) {
         const w = Math.min(weeksCount, Math.ceil(d.getDate() / 7));
-        buckets[w - 1].ca += c.ca;
+        buckets[w - 1].ca += c.ca - (c.remise_montant || 0);
       }
     });
     return buckets;
@@ -48,7 +48,11 @@ function buildEvolution(commandes, mode, lang, t) {
     const d = new Date(c.created_at);
     const key = `${d.getFullYear()}-${d.getMonth()}`;
     const b = buckets.find((x) => x.key === key);
-    if (b) b.ca += c.ca;
+    // Net de la remise (commandes.remise_montant) — jamais compté dans
+    // commandes.ca lui-même (qui reste le total brut des articles, voir
+    // README.md, section Remise), exactement comme les frais de
+    // livraison, jamais inclus ici non plus.
+    if (b) b.ca += c.ca - (c.remise_montant || 0);
   });
   return buckets;
 }
@@ -93,7 +97,7 @@ export default function DashboardPage() {
       const [commandesRes, articlesRes, clientsRes] = await Promise.all([
         supabase
           .from("commandes")
-          .select("id, numero, created_at, ca, marge, clients(nom)")
+          .select("id, numero, created_at, ca, marge, remise_montant, clients(nom)")
           .eq("business_id", business.id)
           .eq("statut", "livree")
           .order("created_at", { ascending: false }),
@@ -121,8 +125,12 @@ export default function DashboardPage() {
     return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
   };
   const commandesDuMois = commandes.filter((c) => isSameMonth(c.created_at));
-  const caDuMois = commandesDuMois.reduce((s, c) => s + c.ca, 0);
-  const margeDuMois = commandesDuMois.reduce((s, c) => s + c.marge, 0);
+  // Nets de la remise (commandes.remise_montant) — montant réellement
+  // encaissé/marge réellement dégagée, jamais le total brut des articles
+  // (voir README.md, section Remise ; même traitement que les frais de
+  // livraison, jamais comptés ici non plus).
+  const caDuMois = commandesDuMois.reduce((s, c) => s + c.ca - (c.remise_montant || 0), 0);
+  const margeDuMois = commandesDuMois.reduce((s, c) => s + c.marge - (c.remise_montant || 0), 0);
   const stockFaible = articles.filter((a) => a.stock <= a.seuil);
   const rupturesTriees = [...stockFaible].sort((a, b) => a.stock - b.stock);
   const tickerItems = [...rupturesTriees, ...rupturesTriees];

@@ -10,6 +10,7 @@ import { fmt as fmtBase, dateLocale, tronquerMilieuNom } from "@/lib/format";
 import { MODES_PAIEMENT_ACOMPTE } from "@/lib/constants";
 import { t as tBase } from "@/lib/i18n";
 import { quantiteRetourneeParLigne, quantiteRetournable } from "@/lib/retours";
+import { montantRetourNetPreview } from "@/lib/commandeRemise";
 import PrintPreviewModal from "@/components/PrintPreviewModal";
 
 const COMMANDE_SELECT =
@@ -136,6 +137,14 @@ export default function RetourCommandePage() {
       unite: ligne.articles?.unite,
       quantite,
       prixUnitaire: ligne.prix_vente,
+      // Différence entre le prix catalogue (ci-dessus) et data.montant
+      // (déjà net de la remise de la commande, calculé côté serveur) —
+      // jamais recalculée localement, juste la différence des deux
+      // valeurs déjà connues. Affichée comme ligne « Remise » sur le bon
+      // de retour imprimé, uniquement si positive.
+      remiseMontant: Math.max(0, ligne.prix_vente * quantite - data.montant),
+      remiseType: commande.remise_type,
+      remiseValeur: commande.remise_valeur,
     });
     await charger();
     setPreviewOpen(true);
@@ -315,10 +324,24 @@ export default function RetourCommandePage() {
                 <span>{t("commandes.retourPrixPaye")}</span>
                 <strong>{fmt(confirmModal.ligne.prix_vente)}</strong>
               </div>
+              {/* Montant net de la remise de la commande, si elle en a une
+                  (même calcul que enregistrer_retour() côté base — voir
+                  lib/commandeRemise.js — purement indicatif ici : le
+                  montant réellement remboursé vient toujours de la
+                  réponse du serveur, jamais recalculé ni appliqué
+                  localement). */}
+              {commande.remise_montant > 0 && (
+                <div>
+                  <span>{t("commandes.remiseLabel")}</span>
+                  <strong className="sb-mono" style={{ color: "var(--coral)" }}>
+                    − {fmt(confirmModal.ligne.prix_vente * confirmModal.quantite - montantRetourNetPreview({ commande, montantBrut: confirmModal.ligne.prix_vente * confirmModal.quantite }))}
+                  </strong>
+                </div>
+              )}
               <div>
                 <span>{t("commandes.retourMontantLabel")}</span>
                 <strong className="sb-mono" style={{ color: "var(--coral)" }}>
-                  {fmt(confirmModal.ligne.prix_vente * confirmModal.quantite)}
+                  {fmt(montantRetourNetPreview({ commande, montantBrut: confirmModal.ligne.prix_vente * confirmModal.quantite }))}
                 </strong>
               </div>
             </div>
@@ -436,6 +459,16 @@ export default function RetourCommandePage() {
                   <div>
                     <span>{t("commandes.retourMotifLabel")}</span>
                     <strong>{dernierRetour.motif}</strong>
+                  </div>
+                )}
+                {dernierRetour.remiseMontant > 0 && (
+                  <div>
+                    <span>
+                      {dernierRetour.remiseType === "pourcentage"
+                        ? t("commandes.remiseLabelPourcentage", { valeur: dernierRetour.remiseValeur })
+                        : t("commandes.remiseLabel")}
+                    </span>
+                    <strong>− {fmt(dernierRetour.remiseMontant)}</strong>
                   </div>
                 )}
                 <div className="total">

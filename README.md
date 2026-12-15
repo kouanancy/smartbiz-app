@@ -1014,6 +1014,91 @@ requête de diagnostic en lecture seule, incluse en commentaire en tête de
 cette migration, permet de les repérer manuellement sans rien corriger
 d'elle-même.
 
+## Remise sur une commande, plafonnée par la marge
+
+Dans le récapitulatif de Nouvelle commande (jamais ailleurs dans le
+formulaire, et sans condition sur `module_achats_actif`) : un sélecteur
+`%` / F CFA et un champ numérique, juste après la liste des articles.
+Vide ou à 0, aucune remise. Un pourcentage porte sur le total de la
+commande (articles + frais de livraison), converti en F CFA et arrondi
+au franc le plus proche ; un montant en F CFA est pris tel quel. **Calcul
+unique, partagé par tout l'écran** (`lib/commandeRemise.js`,
+`calculerRemiseMontant()`) — aucune seconde implémentation du même calcul
+ailleurs dans le code.
+
+**Plafond : la remise doit rester strictement inférieure à la marge de la
+commande** (marge calculée par Doka avant remise, cadeaux déjà déduits),
+jamais à l'inverse. Dépassée, la validation est refusée par une alerte
+qui ne révèle jamais le montant de la marge : « La remise est trop
+élevée. Veuillez la réduire. » (`commandes.remiseTropElevee`). Le même
+contrôle s'applique si une modification d'articles fait baisser la marge
+en dessous d'une remise déjà saisie — à la création comme à la
+modification des articles d'une commande existante
+(`app/(app)/commandes/[id]/modifier/page.js`).
+
+**Contrôlé à l'écran, puis en base** (`supabase-commande-remise-
+migration.sql`) : `commandes.remise_type` (`'pourcentage' | 'montant'`,
+`null` si aucune remise), `remise_valeur` (la saisie brute, pour
+réafficher le pourcentage) et `remise_montant` (le montant en F CFA,
+toujours recalculé et stocké), avec une contrainte `check` — `remise_montant
+>= 0 et (= 0 ou < marge)` — revalidée par PostgreSQL à chaque `update`,
+pas seulement à la création : c'est elle qui bloque, même via un appel
+direct à l'API REST, toute remise devenue trop élevée après coup.
+Commandes existantes inchangées (`remise_montant` à 0 par défaut).
+
+**Modifiable depuis le détail de la commande** (bouton « Ajouter une
+remise » / « Modifier la remise », nouvelle page dédiée
+`/commandes/[id]/remise`, même structure que la page Acompte), **tant que
+la commande n'est ni livrée ni annulée** — verrouillée après « Livré »,
+comme le reste de la commande. Une commande de la boutique en ligne
+(`commandes.source = 'boutique_en_ligne'`) reste en lecture seule : aucun
+code supplémentaire n'a été nécessaire, le trigger existant
+`verrouiller_commande_boutique_en_ligne()` refusait déjà toute
+modification de ces commandes, remise comprise.
+
+**Récapitulatif, détail, confirmation, aperçu avant impression, PDF, reçu
+et bon de retour** (`components/ResumeCommandeTotaux.js`,
+`components/Receipt.js`) : une ligne « Remise » (« Remise (−10 %) » si un
+pourcentage a été saisi, « Remise » pour un montant direct) entre le total
+des articles et les frais de livraison, visible uniquement si une remise
+existe — rien d'autre ne change dans ces mises en page, aucun contenu
+déplacé sur une autre page à l'impression. Le total dû au récapitulatif
+(articles nets de remise + frais de livraison) se recalcule en direct ;
+une remise égale aux frais de livraison ramène le total dû au seul
+montant des articles. Le message de confirmation WhatsApp ne change pas.
+
+**Traitement comptable, jamais de double compte** :
+
+- `commandes.ca` et `commandes.marge` restent **bruts** partout où ils
+  sont déjà utilisés par ligne de commande (tableaux d'articles, reste à
+  payer, plafond d'acompte) — un acompte ne peut pas dépasser le total des
+  articles **net** de remise, et « payée en totalité » crédite désormais
+  les Acomptes en attente de ce montant net, pas du brut.
+- À la livraison, la Caisse crédite la marge réelle de `marge − remise`
+  (jamais la marge brute), et la dîme se calcule sur cette même marge
+  nette — le fonds de roulement (coût de revient réel) ne change pas : il
+  n'a jamais dépendu du prix de vente.
+- **Seuls les totaux agrégés** (tuiles et graphiques du Dashboard et de la
+  Trésorerie, totaux d'achats sur la fiche client et sa liste) déduisent
+  la remise du CA et de la marge, exactement comme les frais de livraison
+  en sont déjà exclus — jamais recomptés ailleurs, jamais soustraits deux
+  fois. Les listes par commande (tableau des commandes, dernières
+  commandes du Dashboard) continuent d'afficher le CA brut de cette
+  commande, comme le « Total articles » partout ailleurs.
+- **Retour d'articles** : le remboursement se calcule au prorata de la
+  remise (`ratio net = (ca − remise) / ca` appliqué au montant brut de
+  l'article rendu, arrondi), plafonné pour que le cumul des retours d'une
+  commande ne dépasse jamais ce qui a été réellement payé pour ses
+  articles. Le fonds de roulement perd le coût de revient des articles
+  rendus, la marge réelle perd leur marge nette de remise (déjà calculée
+  ainsi dans `retours.marge`), et la dîme de la commande se réajuste sur
+  sa marge nette de remise moins les retours déjà effectués.
+
+**Double clic sans impact stock** : la validation d'une commande ou d'une
+remise reste protégée par les mécanismes déjà en place (bouton désactivé
+pendant l'enregistrement, contrainte `check` côté base) — aucune écriture
+de stock supplémentaire n'est liée à la remise elle-même.
+
 ## Mode de paiement vs payé en totalité : deux informations distinctes
 
 `commandes.paiement_mode` (`'livraison' | 'mobile_money'`, libellé

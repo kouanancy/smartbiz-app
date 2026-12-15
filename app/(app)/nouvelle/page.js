@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, tronquerMilieuNom, dateLocale } from "@/lib/format";
 import { OPERATEURS_MOBILE_MONEY, MODES_PAIEMENT_ACOMPTE } from "@/lib/constants";
 import { t as tBase } from "@/lib/i18n";
+import { calculerRemiseMontant, remiseValide } from "@/lib/commandeRemise";
 import Receipt from "@/components/Receipt";
 import ArticleSelect from "@/components/ArticleSelect";
 import ClientSelect from "@/components/ClientSelect";
@@ -63,6 +64,16 @@ export default function NouvelleCommandePage() {
   const [acompteChecked, setAcompteChecked] = useState(false);
   const [acompteMontant, setAcompteMontant] = useState("");
   const [acompteMode, setAcompteMode] = useState(MODES_PAIEMENT_ACOMPTE[0]);
+
+  // Remise (voir lib/commandeRemise.js, README.md section Remise) —
+  // affichée uniquement dans le récapitulatif (demande explicite : rien
+  // d'autre dans le formulaire, ni la marge, ni la remise maximale
+  // autorisée), jamais liée à module_achats_actif. "pourcentage" par
+  // défaut : premier des deux choix, aucune signification particulière
+  // tant que remiseValeur reste vide (calculerRemiseMontant renvoie alors
+  // 0 quel que soit le type sélectionné).
+  const [remiseType, setRemiseType] = useState("pourcentage");
+  const [remiseValeur, setRemiseValeur] = useState("");
 
   const [receipt, setReceipt] = useState(null);
 
@@ -178,17 +189,29 @@ export default function NouvelleCommandePage() {
     }, 0);
   const fraisLivraison =
     typeLivraison === "livraison" ? zones.find((z) => z.zone === zoneLivraison)?.frais || 0 : 0;
-  // Plafonné au total des ARTICLES uniquement (totalCa), jamais totalCa +
-  // fraisLivraison : les frais de livraison restent toujours dus à la
-  // livraison, jamais avançables par un acompte (voir README.md, section
-  // Acomptes). Supérieur à 0 et au plus égal au total des articles — un
-  // montant égal solde les articles dès la création, c'est le cas
-  // attendu, pas une erreur ; un montant supérieur n'a plus de sens
-  // puisqu'il n'y a rien d'autre à avancer.
+  // % appliqué au total de la commande (articles + livraison, demande
+  // explicite — jamais aux seuls articles), converti en F CFA et arrondi
+  // au franc ; un montant direct est lui-même arrondi au franc. Même
+  // fonction que la base (lib/commandeRemise.js, voir supabase-commande-
+  // remise-migration.sql) — jamais un second calcul divergent.
+  const remiseMontant = calculerRemiseMontant({ type: remiseType, valeur: remiseValeur, totalCommande: totalCa + fraisLivraison });
+  // Refusée si >= marge (jamais révélée au commerçant), contrôlée ici
+  // avant tout enregistrement puis à nouveau par la contrainte
+  // commandes_remise_montant_check côté base (défense en profondeur,
+  // jamais la seule protection) — voir valider().
+  const remiseTropElevee = remiseMontant > 0 && !remiseValide({ remiseMontant, marge: totalMargeReelle });
+  // Plafonné au total des ARTICLES NET de la remise (jamais totalCa +
+  // fraisLivraison, ni le total brut) : les frais de livraison restent
+  // toujours dus à la livraison, jamais avançables par un acompte (voir
+  // README.md, section Acomptes). Supérieur à 0 et au plus égal à ce
+  // reste net — un montant égal solde les articles dès la création,
+  // c'est le cas attendu, pas une erreur ; un montant supérieur n'a plus
+  // de sens puisqu'il n'y a rien d'autre à avancer.
+  const totalArticlesNetRemise = Math.max(0, totalCa - remiseMontant);
   const acompteMontantValide =
-    !acompteChecked || (Number(acompteMontant) > 0 && Number(acompteMontant) <= totalCa);
+    !acompteChecked || (Number(acompteMontant) > 0 && Number(acompteMontant) <= totalArticlesNetRemise);
   const peutValider =
-    (lignes.length > 0 || lignesOffertes.length > 0) && !!clientId && !saving && acompteMontantValide;
+    (lignes.length > 0 || lignesOffertes.length > 0) && !!clientId && !saving && acompteMontantValide && !remiseTropElevee;
 
   async function enregistrerClient() {
     if (!nouveauTel.trim()) {
@@ -229,6 +252,14 @@ export default function NouvelleCommandePage() {
 
   async function valider() {
     setSaveError("");
+    // Revérifié ici (en plus de disabled sur le bouton, voir peutValider) :
+    // un double contrôle avant l'écriture plutôt qu'un seul au clic,
+    // cohérent avec le reste de valider() qui ne fait confiance à aucun
+    // état React pour la validation finale.
+    if (remiseTropElevee) {
+      setSaveError(t("commandes.remiseTropElevee"));
+      return;
+    }
     setSaving(true);
     try {
       const fullLignesVendues = lignes.map((l) => {
@@ -295,6 +326,9 @@ export default function NouvelleCommandePage() {
           paiement_mode: acompteChecked ? "livraison" : modePaiement,
           paiement_operateur: !acompteChecked && modePaiement === "mobile_money" ? operateur : null,
           paye_totalite: payeTotaliteFinal,
+          remise_type: remiseMontant > 0 ? remiseType : null,
+          remise_valeur: remiseMontant > 0 ? Number(remiseValeur) : null,
+          remise_montant: remiseMontant,
         })
         .select()
         .single();
@@ -368,6 +402,9 @@ export default function NouvelleCommandePage() {
         paiement_operateur: !acompteChecked && modePaiement === "mobile_money" ? operateur : null,
         paye_totalite: payeTotaliteFinal,
         acomptes: acompteEnregistre > 0 ? [{ montant: acompteEnregistre, mode_paiement: acompteMode, date_versement: new Date().toISOString().slice(0, 10), statut: "verse" }] : [],
+        remise_type: remiseMontant > 0 ? remiseType : null,
+        remise_valeur: remiseMontant > 0 ? Number(remiseValeur) : null,
+        remise_montant: remiseMontant,
       });
       // Formulaire entièrement remis à son état initial pour la prochaine
       // saisie — la commande qui vient d'être enregistrée reste consultable
@@ -394,6 +431,8 @@ export default function NouvelleCommandePage() {
       setAcompteChecked(false);
       setAcompteMontant("");
       setAcompteMode(MODES_PAIEMENT_ACOMPTE[0]);
+      setRemiseType("pourcentage");
+      setRemiseValeur("");
     } catch (err) {
       setSaveError(err.message || t("nouvelle.genericSaveError"));
     } finally {
@@ -842,7 +881,7 @@ export default function NouvelleCommandePage() {
                 className="sb-input"
                 type="number"
                 min={1}
-                max={totalCa}
+                max={totalArticlesNetRemise}
                 value={acompteMontant}
                 onChange={(e) => setAcompteMontant(e.target.value)}
               />
@@ -960,6 +999,34 @@ export default function NouvelleCommandePage() {
           <hr style={{ border: "none", borderTop: "1px solid var(--line)", margin: "0 0 14px" }} />
         </div>
 
+        {/* Remise — n'apparaît que dans ce récapitulatif, jamais ailleurs
+            dans le formulaire (ni la marge, ni la remise maximale
+            autorisée, voir lib/commandeRemise.js) : valeur vide ou 0 =
+            aucune remise, jamais liée à module_achats_actif. */}
+        <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+          <div className="sb-field" style={{ flex: "0 0 92px" }}>
+            <label>{t("commandes.remiseLabel")}</label>
+            <select className="sb-input" value={remiseType} onChange={(e) => setRemiseType(e.target.value)}>
+              <option value="pourcentage">%</option>
+              <option value="montant">{business?.devise || "FCFA"}</option>
+            </select>
+          </div>
+          <div className="sb-field" style={{ flex: 1 }}>
+            <label>&nbsp;</label>
+            <input
+              className="sb-input"
+              type="number"
+              min={0}
+              placeholder="0"
+              value={remiseValeur}
+              onChange={(e) => setRemiseValeur(e.target.value)}
+            />
+          </div>
+        </div>
+        {remiseTropElevee && (
+          <p style={{ fontSize: 11, color: "var(--coral)", margin: "-4px 2px 12px" }}>{t("commandes.remiseTropElevee")}</p>
+        )}
+
         <ResumeCommandeTotaux
           t={t}
           fmt={fmt}
@@ -968,6 +1035,9 @@ export default function NouvelleCommandePage() {
           dejaPaye={!acompteChecked && payeTotalite}
           margeReelle={totalMargeReelle}
           toujoursAfficherFraisLivraison
+          remiseMontant={remiseMontant}
+          remiseType={remiseMontant > 0 ? remiseType : null}
+          remiseValeur={remiseValeur}
         />
 
         {acompteChecked && (
@@ -981,7 +1051,7 @@ export default function NouvelleCommandePage() {
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700, padding: "4px 0" }}>
               <span>{t("nouvelle.recapResteAPayerLabel")}</span>
-              <span className="sb-mono" style={{ color: "var(--coral)" }}>{fmt(Math.max(0, totalCa - (Number(acompteMontant) || 0)))}</span>
+              <span className="sb-mono" style={{ color: "var(--coral)" }}>{fmt(Math.max(0, totalArticlesNetRemise - (Number(acompteMontant) || 0)))}</span>
             </div>
           </div>
         )}

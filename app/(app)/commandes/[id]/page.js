@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Ban, Banknote, Pencil, Printer, RotateCcw, TruckIcon } from "lucide-react";
+import { ArrowLeft, Ban, Banknote, Percent, Pencil, Printer, RotateCcw, TruckIcon } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, dateLocale, tronquerMilieuNom } from "@/lib/format";
 import { t as tBase } from "@/lib/i18n";
 import { quantiteRetourneeParLigne, quantiteRetournable, statutRetourCommande } from "@/lib/retours";
+import { totalAcompteVerse, resteAPayerArticles } from "@/lib/commandeRemise";
 import Receipt from "@/components/Receipt";
 import ResumeCommandeTotaux from "@/components/ResumeCommandeTotaux";
 
@@ -20,24 +21,10 @@ const STATUT_BADGE_CLASS = {
 const COMMANDE_SELECT =
   "*, clients(nom, telephone, adresse, email), commande_lignes(id, article_id, quantite, prix_vente, prix_achat, frais_annexes, offert, articles(nom, unite, image_url)), commande_acomptes(id, montant, mode_paiement, date_versement, statut, rembourse_le, created_at), retours(id, numero, created_at, montant, mode_remboursement, retour_lignes(commande_ligne_id, article_id, quantite, montant, articles(nom)))";
 
-// Un acompte "remboursé" (uniquement après annulation de la commande, voir
-// supabase-commande-acomptes-migration.sql) n'est jamais compté comme
-// versé : il ne réduit plus le reste à payer et ne rend plus la commande
-// "réservée".
-function totalAcompteVerse(commande) {
-  return (commande.commande_acomptes || []).filter((a) => a.statut === "verse").reduce((s, a) => s + a.montant, 0);
-}
-
-// Un acompte ne porte jamais sur les frais de livraison — toujours dus à
-// la livraison, jamais avançables (voir README.md, section Acomptes) —
-// donc ce reste à payer ne compte que le total des articles
-// (commande.ca), jamais commande.ca + livraison_frais. commande.paye_totalite
-// implique déjà l'absence de tout acompte (mutuellement exclusifs côté
-// app, voir app/(app)/nouvelle/page.js) : reste toujours à 0 dans ce cas.
-function resteAPayerArticles(commande) {
-  if (commande.paye_totalite) return 0;
-  return Math.max(0, commande.ca - totalAcompteVerse(commande));
-}
+// totalAcompteVerse()/resteAPayerArticles() viennent désormais de
+// lib/commandeRemise.js (remise comprise) — un seul calcul partagé avec
+// app/(app)/commandes/[id]/acompte/page.js, Nouvelle commande et le reçu,
+// jamais dupliqué sous une autre forme.
 
 // Mode de paiement repris pour l'acompte final de "Solder la commande" (qui
 // n'en demande pas la saisie) : celui du dernier acompte déjà versé sur
@@ -120,6 +107,9 @@ export default function CommandeDetailPage() {
       paiement_operateur: commande.paiement_operateur,
       paye_totalite: commande.paye_totalite,
       acomptes: commande.commande_acomptes || [],
+      remise_type: commande.remise_type,
+      remise_valeur: commande.remise_valeur,
+      remise_montant: commande.remise_montant,
     });
   }
 
@@ -397,7 +387,19 @@ export default function CommandeDetailPage() {
           fraisLivraison={commande.livraison_frais || 0}
           dejaPaye={commande.paye_totalite}
           margeReelle={commande.marge}
+          remiseMontant={commande.remise_montant || 0}
+          remiseType={commande.remise_type}
+          remiseValeur={commande.remise_valeur}
         />
+        {enAttente && !estBoutiqueEnLigne && (
+          <button
+            className="sb-btn sb-btn-ghost"
+            style={{ marginTop: 12, fontSize: 12.5, padding: "6px 10px" }}
+            onClick={() => router.push(`/commandes/${commande.id}/remise`)}
+          >
+            <Percent size={13} /> {commande.remise_montant > 0 ? t("commandes.modifierRemise") : t("commandes.ajouterRemise")}
+          </button>
+        )}
       </div>
 
       <div className="sb-card sb-split-col-2" style={{ marginBottom: 16 }}>

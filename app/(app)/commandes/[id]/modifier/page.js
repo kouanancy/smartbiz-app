@@ -8,11 +8,18 @@ import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, tronquerMilieuNom } from "@/lib/format";
 import { OPERATEURS_MOBILE_MONEY } from "@/lib/constants";
 import { t as tBase } from "@/lib/i18n";
+import { remiseValide } from "@/lib/commandeRemise";
 import ArticleSelect from "@/components/ArticleSelect";
 import ClientSelect from "@/components/ClientSelect";
 import ResumeCommandeTotaux from "@/components/ResumeCommandeTotaux";
 import FormPageHeader from "@/components/FormPageHeader";
 
+// "*" couvre déjà remise_montant (commandes.*) — revérifié ci-dessous à
+// chaque enregistrement : un changement d'articles qui réduit la marge en
+// dessous d'une remise déjà saisie est refusé avec le même message que la
+// saisie initiale (voir lib/commandeRemise.js), avant même d'atteindre la
+// contrainte commandes_remise_montant_check côté base, qui protège de
+// toute façon si ce contrôle était contourné.
 const COMMANDE_SELECT =
   "*, commande_lignes(id, article_id, quantite, prix_vente, prix_achat, frais_annexes, offert, articles(nom, unite))";
 
@@ -173,6 +180,17 @@ export default function ModifierCommandePage() {
 
     if (acompteExistant && ca < totalAcompteVerse(commande)) {
       setErreur(t("commandes.editTotalInferieurAcomptesError"));
+      return;
+    }
+
+    // Une remise déjà saisie (voir app/(app)/commandes/[id]/remise/page.js)
+    // peut devenir trop élevée si ce changement d'articles réduit la
+    // marge — même message que sa propre saisie, jamais la valeur de la
+    // marge révélée. commande.remise_montant n'est jamais modifié par
+    // cette page (seule la page Remise le fait) : seule la nouvelle marge
+    // recalculée ci-dessus est comparée à la remise déjà en place.
+    if (commande.remise_montant > 0 && !remiseValide({ remiseMontant: commande.remise_montant, marge })) {
+      setErreur(t("commandes.remiseTropElevee"));
       return;
     }
 
@@ -381,6 +399,9 @@ export default function ModifierCommandePage() {
             dejaPaye={totalAcompteVerse(commande) === 0 && payeTotalite}
             margeReelle={totalMarge}
             toujoursAfficherFraisLivraison
+            remiseMontant={commande.remise_montant || 0}
+            remiseType={commande.remise_type}
+            remiseValeur={commande.remise_valeur}
           />
         </div>
 
