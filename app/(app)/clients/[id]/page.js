@@ -30,7 +30,7 @@ export default function ClientDetailPage() {
     async function load() {
       const [, commandesRes, achatsRes] = await Promise.all([
         chargerClient(),
-        supabase.from("commandes").select("ca").eq("business_id", business.id).eq("client_id", params.id),
+        supabase.from("commandes").select("ca, remise_montant").eq("business_id", business.id).eq("client_id", params.id),
         // Historique enrichi (dernier achat, produit favori) : uniquement
         // les commandes livrées, comme partout ailleurs dans l'app (une
         // commande en attente ou annulée n'a jamais été "achetée"). Jointure
@@ -49,7 +49,9 @@ export default function ClientDetailPage() {
       ]);
       if (!active) return;
       const lignes = commandesRes.data || [];
-      setStats({ count: lignes.length, total: lignes.reduce((s, c) => s + c.ca, 0) });
+      // Net de la remise, comme partout ailleurs où un total "CA" est
+      // agrégé (voir README.md, section Remise).
+      setStats({ count: lignes.length, total: lignes.reduce((s, c) => s + c.ca - (c.remise_montant || 0), 0) });
 
       let dernierAchat = null;
       const quantitesParArticle = new Map();

@@ -95,7 +95,13 @@ export default function Receipt({ commande, business, onClose }) {
     .filter((a) => a.statut === "verse")
     .sort((a, b) => new Date(a.date_versement) - new Date(b.date_versement));
   const acompteVerse = acomptesVerses.reduce((s, a) => s + a.montant, 0);
-  const resteAPayerArticles = dejaPaye ? 0 : Math.max(0, commande.ca - acompteVerse);
+  // Net de la remise (commande.remise_montant, voir lib/commandeRemise.js
+  // et README.md, section Remise) — jamais révélée par un second calcul
+  // divergent : même soustraction que resteAPayerArticles() ailleurs dans
+  // l'app, appliquée ici à partir des mêmes valeurs déjà transmises par
+  // l'appelant.
+  const remiseMontant = commande.remise_montant || 0;
+  const resteAPayerArticles = dejaPaye ? 0 : Math.max(0, commande.ca - remiseMontant - acompteVerse);
   const totalALaLivraison = resteAPayerArticles + (commande.livraison_frais || 0);
   // Bouton « Envoyer sur WhatsApp » (voir components/PrintPreviewModal.js) —
   // numéro du client normalisé une seule fois ici (jamais recalculé dans la
@@ -360,6 +366,16 @@ export default function Receipt({ commande, business, onClose }) {
                   {dejaPaye && <DejaPayeBadge t={t} />}
                 </strong>
               </div>
+              {remiseMontant > 0 && (
+                <div>
+                  <span>
+                    {commande.remise_type === "pourcentage"
+                      ? t("receipt.remiseLabelPourcentage", { valeur: commande.remise_valeur })
+                      : t("receipt.remiseLabel")}
+                  </span>
+                  <strong>− {fmt(remiseMontant)}</strong>
+                </div>
+              )}
               {acomptesVerses.map((a, i) => (
                 <div key={i}>
                   <span>

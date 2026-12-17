@@ -68,7 +68,7 @@ export default function ClientsPage() {
     let active = true;
     async function loadStatique() {
       const [commandesRes, clientsRes] = await Promise.all([
-        supabase.from("commandes").select("client_id, ca").eq("business_id", business.id),
+        supabase.from("commandes").select("client_id, ca, remise_montant").eq("business_id", business.id),
         supabase.from("clients").select("id,nom,telephone").eq("business_id", business.id),
       ]);
       if (!active) return;
@@ -110,7 +110,10 @@ export default function ClientsPage() {
 
   const stats = (id) => {
     const own = commandes.filter((c) => c.client_id === id);
-    return { count: own.length, total: own.reduce((s, c) => s + c.ca, 0) };
+    // Net de la remise, comme partout ailleurs où un total "CA" est
+    // agrégé (voir README.md, section Remise) — jamais le total brut des
+    // articles.
+    return { count: own.length, total: own.reduce((s, c) => s + c.ca - (c.remise_montant || 0), 0) };
   };
 
   // Un même numéro de téléphone ne doit pas être partagé par deux clients de

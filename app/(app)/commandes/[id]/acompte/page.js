@@ -8,18 +8,12 @@ import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase } from "@/lib/format";
 import { MODES_PAIEMENT_ACOMPTE } from "@/lib/constants";
 import { t as tBase } from "@/lib/i18n";
+import { resteAPayerArticles } from "@/lib/commandeRemise";
 import FormPageHeader from "@/components/FormPageHeader";
 
 // Remplace l'ancienne modale "Ajouter un acompte" de app/(app)/commandes/
 // [id]/page.js — logique identique (validerAcompte()), en page complète.
-function totalAcompteVerse(commande) {
-  return (commande.commande_acomptes || []).filter((a) => a.statut === "verse").reduce((s, a) => s + a.montant, 0);
-}
-
-function resteAPayerArticles(commande) {
-  if (commande.paye_totalite) return 0;
-  return Math.max(0, commande.ca - totalAcompteVerse(commande));
-}
+// resteAPayerArticles() vient de lib/commandeRemise.js (remise comprise).
 
 export default function AjouterAcomptePage() {
   const { business } = useAuth();
@@ -39,7 +33,7 @@ export default function AjouterAcomptePage() {
     if (!business?.id || !params.id) return;
     supabase
       .from("commandes")
-      .select("id, ca, paye_totalite, solde, statut, source, commande_acomptes(montant, statut)")
+      .select("id, ca, remise_montant, paye_totalite, solde, statut, source, commande_acomptes(montant, statut)")
       .eq("id", params.id)
       .eq("business_id", business.id)
       .maybeSingle()
