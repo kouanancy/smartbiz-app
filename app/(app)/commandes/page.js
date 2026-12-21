@@ -25,8 +25,15 @@ const STATUT_BADGE_CLASS = {
 // les valeurs acceptées.
 const FILTRES_STATUT_KEYS = ["toutes", "en_attente", "livree"];
 
+// Réduit aux colonnes réellement lues par cette page (liste ET export
+// Excel ci-dessous, qui partagent cette même sélection) : ni les
+// coordonnées du client au-delà de son nom, ni le prix/coût/photo de
+// chaque article vendu, ni le montant de chaque acompte (seul son statut
+// sert à afficher le badge « Réservée ») n'y apparaissent jamais — ce qui
+// suit reste la même sélection qu'avant pour toute colonne réellement
+// utilisée, seules les colonnes inutiles ont été retirées.
 const COMMANDE_SELECT =
-  "*, clients(nom, telephone, adresse, email), commande_lignes(id, article_id, quantite, prix_vente, prix_achat, frais_annexes, offert, articles(nom, unite, image_url)), commande_acomptes(montant, statut), retours(id, retour_lignes(commande_ligne_id, quantite))";
+  "*, clients(nom), commande_lignes(id, quantite, offert, articles(nom, unite)), commande_acomptes(statut), retours(id, retour_lignes(commande_ligne_id, quantite))";
 
 export default function CommandesPage() {
   const { business } = useAuth();

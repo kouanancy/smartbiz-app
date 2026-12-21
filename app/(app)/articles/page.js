@@ -189,29 +189,35 @@ export default function ArticlesPage() {
     };
   }, [business?.id, page, appliquerFiltresArticles]);
 
-  // Marge totale exposée en stock pour le filtre actif — calculée à part
-  // (uniquement les 4 colonnes numériques nécessaires, sans pagination) car
-  // la page affichée ne contient jamais tous les articles filtrés.
+  // Marge totale exposée en stock pour le filtre actif — même résultat
+  // qu'avant (même formule, prix de vente non défini exclu), désormais
+  // calculée côté base par un SUM (articles_marge_totale(), voir
+  // supabase-articles-marge-totale-migration.sql) plutôt que de charger
+  // toutes les lignes filtrées dans le navigateur pour les additionner
+  // ici : un parcours complet de la table articles de la boutique à
+  // chaque changement de filtre/recherche, jamais transmis au client.
   useEffect(() => {
     if (!business?.id) return;
     let active = true;
     async function loadMargeTotale() {
-      const { data } = await appliquerFiltresArticles(
-        supabase.from("articles").select("prix_vente,prix_achat,frais_annexes,stock").eq("business_id", business.id)
-      );
+      const { data } = await supabase.rpc("articles_marge_totale", {
+        p_business_id: business.id,
+        p_categorie_id: filtreCategorie !== FILTRE_TOUTES && filtreCategorie !== FILTRE_SANS_CATEGORIE ? filtreCategorie : null,
+        p_sans_categorie: filtreCategorie === FILTRE_SANS_CATEGORIE,
+        p_actif: filtreActif === FILTRE_ACTIFS ? true : filtreActif === FILTRE_DESACTIVES ? false : null,
+        // Même nettoyage que appliquerFiltresArticles ci-dessus (parenthèses/
+        // virgules jamais utiles dans un nom/code d'article) — garde cette
+        // somme cohérente avec ce que la liste filtrée affiche réellement.
+        p_recherche: rechercheDebounced ? rechercheDebounced.replace(/[,()]/g, "") : null,
+      });
       if (!active) return;
-      // Prix de vente pas encore défini (null, voir supabase-articles-
-      // prix-vente-migration.sql) : contribution nulle plutôt qu'une
-      // marge négative trompeuse (prix traité comme 0 sans ce garde-fou).
-      setMargeTotaleFiltre(
-        (data || []).reduce((s, a) => (a.prix_vente == null ? s : s + (a.prix_vente - a.prix_achat - (a.frais_annexes || 0)) * a.stock), 0)
-      );
+      setMargeTotaleFiltre(Number(data) || 0);
     }
     loadMargeTotale();
     return () => {
       active = false;
     };
-  }, [business?.id, appliquerFiltresArticles]);
+  }, [business?.id, filtreCategorie, filtreActif, rechercheDebounced]);
 
   const categorieName = (id) => categories.find((c) => c.id === id)?.nom ?? t("common.sansCategorie");
   const uniteLabel = (u) => t(`common.unites.${u || "unite"}`);
