@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Ban, Banknote, Percent, Pencil, Printer, RotateCcw, TruckIcon } from "lucide-react";
+import { ArrowLeft, Ban, Banknote, MessageSquare, Percent, Pencil, Printer, RotateCcw, TruckIcon } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, dateLocale, tronquerMilieuNom } from "@/lib/format";
@@ -110,6 +110,8 @@ export default function CommandeDetailPage() {
       remise_type: commande.remise_type,
       remise_valeur: commande.remise_valeur,
       remise_montant: commande.remise_montant,
+      commentaire: commande.commentaire,
+      commentaire_visible: commande.commentaire_visible,
     });
   }
 
@@ -377,6 +379,40 @@ export default function CommandeDetailPage() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Commentaire — note interne (voir supabase-commande-commentaire-
+          migration.sql), toujours affichée en texte brut (jamais interprété
+          comme du HTML, même échappement par défaut de React que partout
+          ailleurs dans l'app) avec ses retours à la ligne conservés
+          (white-space: pre-wrap). Le badge indique sa visibilité sur la
+          confirmation, jamais son contenu propre (déjà affiché juste
+          au-dessus) — les commandes boutique en ligne n'ont ici ni bouton
+          d'édition ni, en pratique, de commentaire possible (verrouillées
+          en écriture par trg_verrouiller_commande_boutique_en_ligne). */}
+      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
+        <div className="sb-section-title" style={{ fontSize: 13 }}>
+          {t("commandes.commentaireTitle")}
+        </div>
+        {commande.commentaire ? (
+          <>
+            <p style={{ fontSize: 13, whiteSpace: "pre-wrap", margin: "0 0 10px" }}>{commande.commentaire}</p>
+            <span className={`sb-badge ${commande.commentaire_visible ? "sb-badge-emerald" : "sb-badge-muted"}`} style={{ fontSize: 11 }}>
+              {commande.commentaire_visible ? t("commandes.commentaireVisibleBadge") : t("commandes.commentaireNonVisibleBadge")}
+            </span>
+          </>
+        ) : (
+          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandes.aucunCommentaire")}</p>
+        )}
+        {enAttente && !estBoutiqueEnLigne && (
+          <button
+            className="sb-btn sb-btn-ghost"
+            style={{ marginTop: 12, fontSize: 12.5, padding: "6px 10px" }}
+            onClick={() => router.push(`/commandes/${commande.id}/commentaire`)}
+          >
+            <MessageSquare size={13} /> {commande.commentaire ? t("commandes.modifierCommentaire") : t("commandes.ajouterCommentaire")}
+          </button>
+        )}
       </div>
 
       <div className="sb-card sb-split-col-2" style={{ marginBottom: 16 }}>
