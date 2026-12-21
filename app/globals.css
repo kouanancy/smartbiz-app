@@ -2596,6 +2596,39 @@ th.sb-nom-tronque {
   flex: 0 0 64px;
   text-align: center;
 }
+
+/* Commentaire (components/Receipt.js) — encadré sous les totaux/les
+   cadeaux, au-dessus du tampon. Couleurs fixes (jamais var(--...)) : ce
+   document reste toujours blanc à texte sombre, indépendant du mode
+   sombre de l'app, même principe que tout le reste de cette mise en
+   page. white-space: pre-wrap conserve les retours à la ligne saisis
+   sans qu'aucun <br/> ne soit inséré côté JS ; word-break: break-word
+   évite qu'un mot unique anormalement long ne déborde de la largeur de
+   la page. */
+.sb-receipt-print-commentaire {
+  margin: 0 0 28px;
+  padding: 14px 16px;
+  border: 1px solid #e4e2d8;
+  border-radius: 8px;
+  background: #faf9f5;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.sb-receipt-print-commentaire-titre {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8a867f;
+  margin: 0 0 8px;
+}
+.sb-receipt-print-commentaire-texte {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #2e2c2b;
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 /* Même fond blanc, même bordure fine et même recadrage que la case photo
    du tableau — jamais le gris #f8f7f5 d'avant : c'est précisément ce
    fond-là, visible par transparence derrière une photo de cadeau au fond

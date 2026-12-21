@@ -1099,6 +1099,53 @@ remise reste protégée par les mécanismes déjà en place (bouton désactivé
 pendant l'enregistrement, contrainte `check` côté base) — aucune écriture
 de stock supplémentaire n'est liée à la remise elle-même.
 
+## Commentaire sur une commande, visible sur la confirmation si choisi
+
+Dans Nouvelle commande, une section « Commentaire » indépendante du reste
+du formulaire (ne change rien au récapitulatif) : un champ de texte
+multiligne facultatif (300 caractères maximum, compteur discret) et une
+case « Afficher le commentaire sur la confirmation », décochée par
+défaut et désactivée tant que le champ est vide — cocher la case ne fait
+jamais apparaître de texte, et effacer le texte décoche automatiquement
+la case. Deux colonnes additives sur `commandes` (`supabase-commande-
+commentaire-migration.sql`) : `commentaire` (texte, nullable, 300
+caractères maximum via une contrainte `check` revérifiée à chaque
+`update`) et `commentaire_visible` (booléen, faux par défaut) — avec une
+seconde contrainte interdisant qu'il soit vrai sans commentaire réel
+(texte non vide une fois les espaces retirés), pour ne jamais laisser une
+commande « visible » sans aucun texte à montrer. Aucune autre table ni
+aucun calcul financier (CA, marge, caisse, dîme, retours) n'est concerné :
+une note d'affichage pure.
+
+**Modifiable depuis le détail de la commande** (bouton « Ajouter un
+commentaire » / « Modifier le commentaire », nouvelle page dédiée
+`/commandes/[id]/commentaire`, même structure que les pages Acompte et
+Remise) tant que la commande n'est ni livrée ni annulée — un garde côté
+écran, puisque rien n'empêche par ailleurs de corriger une note interne
+après livraison au niveau base (contrairement à la remise, un commentaire
+n'a aucun effet sur un montant). Le détail affiche systématiquement le
+commentaire (ou « Aucun commentaire. ») accompagné d'un badge rappelant
+sa visibilité actuelle sur la confirmation. Une commande de la boutique en
+ligne (`commandes.source = 'boutique_en_ligne'`) reste en lecture seule :
+aucun code supplémentaire n'a été nécessaire, le trigger existant
+`verrouiller_commande_boutique_en_ligne()` refusait déjà toute
+modification de ces commandes, commentaire compris.
+
+**Affiché sur la confirmation, l'aperçu avant impression et le PDF**
+(`components/Receipt.js`) uniquement si `commentaire_visible` est vrai et
+le commentaire non vide : un encadré « Commentaire » sous les totaux et
+les cadeaux offerts, au-dessus du tampon « Confirmée » (« Propulsé par
+Doka » restant toujours le tout dernier élément) — visible seulement
+quand ces deux conditions sont réunies, rien d'autre ne change dans ces
+mises en page. Jamais sur le bon de retour, ni dans le message WhatsApp de
+confirmation (tous deux inchangés). Le texte est rendu comme un simple
+enfant JSX (jamais `dangerouslySetInnerHTML`) : React l'échappe
+automatiquement, aucun HTML n'y est jamais interprété ; `white-space:
+pre-wrap` conserve les retours à la ligne saisis, et l'encadré est protégé
+par `sb-pdf-no-split` comme les autres blocs de ce document, jamais coupé
+entre deux pages. Document toujours blanc à texte sombre, indépendant du
+mode sombre de l'app, comme le reste de cette mise en page.
+
 ## Mode de paiement vs payé en totalité : deux informations distinctes
 
 `commandes.paiement_mode` (`'livraison' | 'mobile_money'`, libellé

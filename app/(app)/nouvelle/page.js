@@ -75,6 +75,18 @@ export default function NouvelleCommandePage() {
   const [remiseType, setRemiseType] = useState("pourcentage");
   const [remiseValeur, setRemiseValeur] = useState("");
 
+  // Commentaire (voir supabase-commande-commentaire-migration.sql) — note
+  // libre facultative, jamais liée au reste du formulaire. La case
+  // "Afficher sur la confirmation" ne peut être cochée que si le champ
+  // n'est pas vide (ni uniquement des espaces) : elle se décoche
+  // automatiquement dès que le texte est effacé, jamais l'inverse (cocher
+  // la case ne fait jamais apparaître de texte). Même plafond que la
+  // contrainte commandes_commentaire_longueur_check côté base (300
+  // caractères), imposé ici par maxLength sur le <textarea> plutôt que
+  // contrôlé après coup.
+  const [commentaire, setCommentaire] = useState("");
+  const [commentaireVisible, setCommentaireVisible] = useState(false);
+
   const [receipt, setReceipt] = useState(null);
 
   useEffect(() => {
@@ -329,6 +341,8 @@ export default function NouvelleCommandePage() {
           remise_type: remiseMontant > 0 ? remiseType : null,
           remise_valeur: remiseMontant > 0 ? Number(remiseValeur) : null,
           remise_montant: remiseMontant,
+          commentaire: commentaire.trim() || null,
+          commentaire_visible: commentaire.trim() ? commentaireVisible : false,
         })
         .select()
         .single();
@@ -405,6 +419,8 @@ export default function NouvelleCommandePage() {
         remise_type: remiseMontant > 0 ? remiseType : null,
         remise_valeur: remiseMontant > 0 ? Number(remiseValeur) : null,
         remise_montant: remiseMontant,
+        commentaire: commentaire.trim() || null,
+        commentaire_visible: commentaire.trim() ? commentaireVisible : false,
       });
       // Formulaire entièrement remis à son état initial pour la prochaine
       // saisie — la commande qui vient d'être enregistrée reste consultable
@@ -433,6 +449,8 @@ export default function NouvelleCommandePage() {
       setAcompteMode(MODES_PAIEMENT_ACOMPTE[0]);
       setRemiseType("pourcentage");
       setRemiseValeur("");
+      setCommentaire("");
+      setCommentaireVisible(false);
     } catch (err) {
       setSaveError(err.message || t("nouvelle.genericSaveError"));
     } finally {
@@ -938,6 +956,48 @@ export default function NouvelleCommandePage() {
           </label>
         </div>
       )}
+
+      {/* Commentaire — section indépendante du reste du formulaire (voir
+          supabase-commande-commentaire-migration.sql), sans aucun effet sur
+          le récapitulatif ci-dessous, qui reste identique. */}
+      <div className="sb-card" style={{ marginBottom: 16 }}>
+        <div className="sb-section-title">{t("nouvelle.commentaireTitle")}</div>
+        <div className="sb-field">
+          <label>{t("nouvelle.commentaireLabel")}</label>
+          <textarea
+            className="sb-input"
+            rows={3}
+            maxLength={300}
+            placeholder={t("nouvelle.commentairePlaceholder")}
+            value={commentaire}
+            onChange={(e) => {
+              setCommentaire(e.target.value);
+              if (!e.target.value.trim()) setCommentaireVisible(false);
+            }}
+          />
+          <p style={{ fontSize: 11, color: "var(--text-faint)", textAlign: "right", margin: "4px 2px 0" }}>
+            {commentaire.length}/300
+          </p>
+        </div>
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            fontSize: 13,
+            cursor: commentaire.trim() ? "pointer" : "not-allowed",
+            opacity: commentaire.trim() ? 1 : 0.5,
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={commentaireVisible}
+            disabled={!commentaire.trim()}
+            onChange={(e) => setCommentaireVisible(e.target.checked)}
+          />
+          {t("nouvelle.commentaireVisibleLabel")}
+        </label>
+      </div>
       </div>
 
       <aside className="sb-split-aside">

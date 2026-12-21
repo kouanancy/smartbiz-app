@@ -437,6 +437,29 @@ export default function Receipt({ commande, business, onClose }) {
               </div>
             )}
 
+            {/* Commentaire — n'apparaît ici QUE si commentaire_visible est
+                vrai côté base (voir supabase-commande-commentaire-
+                migration.sql) ; jamais sur le bon de retour (composant
+                séparé, non concerné) ni dans le message WhatsApp
+                (whatsappBuildMessage ci-dessus, inchangé). Texte affiché
+                tel quel comme enfant JSX (jamais dangerouslySetInnerHTML) :
+                React l'échappe automatiquement, aucun HTML n'y est jamais
+                interprété. white-space: pre-wrap (voir globals.css)
+                conserve les retours à la ligne saisis sans avoir à les
+                découper en plusieurs <p> ; sb-pdf-no-split + break-inside/
+                page-break-inside: avoid (même paire que les autres blocs
+                de ce document) l'empêchent d'être coupé entre deux pages,
+                qu'il atterrisse avant ou après la zone libre où le tampon
+                sera composé. Document toujours blanc à texte sombre (comme
+                le reste de cette mise en page, indépendant du mode sombre
+                de l'app) — couleurs fixes, jamais var(--...). */}
+            {commande.commentaire_visible && commande.commentaire && (
+              <div className="sb-receipt-print-commentaire sb-pdf-no-split">
+                <p className="sb-receipt-print-commentaire-titre">{t("receipt.commentaireTitre")}</p>
+                <p className="sb-receipt-print-commentaire-texte">{commande.commentaire}</p>
+              </div>
+            )}
+
             {/* Versions du tampon et du pied de page utilisées par
                 l'impression native (Ctrl+P) uniquement — déjà dans le bon
                 ordre (tampon puis pied de page) — masquées pendant la
