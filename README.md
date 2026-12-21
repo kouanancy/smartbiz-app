@@ -4940,6 +4940,77 @@ La route ne calcule aucun contenu de rapport elle-même : sa seule tâche
 est de déterminer les boutiques dues et de leur envoyer l'annonce
 générique.
 
+## Rappel quotidien « Commandes à emballer »
+
+Chaque soir à 20h heure d'Abidjan, pour chaque boutique (Paramètres,
+section « Notification push », activé par défaut —
+`businesses.notif_commandes_a_emballer_actif`) : s'il reste au moins une
+commande « à emballer », une notification en cloche et, si le push est
+activé sur au moins un appareil, une vraie notification Web Push —
+`app/api/cron/commandes-a-emballer`, même mécanisme Vercel Cron que les
+3 autres tâches planifiées de ce projet (`vercel.json`, protégé par le
+même `CRON_SECRET`). **Rien d'autre ne change** : aucun effet sur le
+stock, les totaux d'une commande ni la caisse — une lecture seule suivie
+d'une notification.
+
+**« À emballer » = `commandes.statut = 'en_attente'` ET** (déjà soldée —
+`commandes.solde`, posé uniquement par « Solder la commande », voir
+« Acomptes » plus haut — **une commande « Réservée » non soldée n'est
+jamais comptée** avant de l'être) **OU**, pour une commande sans aucun
+acompte versé, pas en attente d'un paiement Mobile Money à livrer (seul
+cas exclu : rien ne garantit que ce paiement sera reçu avant la
+livraison) — en paiement à la livraison, en récupération en boutique, ou
+déjà payée en totalité restent, eux, prêts quel que soit le mode de
+paiement choisi. Jamais de notification à la création d'une commande :
+uniquement ce rappel quotidien. La commande vient de Doka ou de la
+boutique en ligne (voir « Boutique en ligne » plus bas) sans aucune
+différence de traitement — les deux comptent exactement de la même
+façon. Calculé par une fonction SQL dédiée, en lecture seule
+(`commandes_a_emballer_par_boutique()`,
+`supabase-commandes-a-emballer-migration.sql`).
+
+**Un seul rappel par jour, jamais d'empilement** : une clé d'unicité par
+boutique et par date (`notifications.dedupe_key`, même mécanisme que le
+rappel d'expiration d'abonnement) empêche tout double envoi, même si la
+tâche planifiée était rejouée le même jour. Avant d'insérer le rappel du
+jour, tout rappel « Commandes à emballer » **non lu** de la veille (ou
+plus ancien) est supprimé — un seul rappel visible à la fois dans le
+centre de notifications tant que la liste reste non vide, jamais une
+pile de rappels anciens ; un rappel déjà lu, lui, n'est jamais supprimé
+(son historique reste consultable). Cette écriture se fait entièrement
+en SQL (`enregistrer_notification_commandes_a_emballer()`), jamais via un
+simple upsert PostgREST depuis la route : l'index unique sur `dedupe_key`
+est un index **partiel** (`where dedupe_key is not null`), et PostgreSQL
+exige de répéter ce même prédicat dans la clause `on conflict` pour le
+cibler — un simple `on conflict (dedupe_key) do nothing` échoue avec
+« there is no unique or exclusion constraint matching the ON CONFLICT
+specification » (vérifié en local), ce qu'un upsert générique côté client
+ne sait pas reproduire.
+
+**Contenu** : « Commandes à emballer » / « Vous avez {n} commande(s) à
+emballer : {numéros} » (3 numéros maximum, puis « et {k} autre(s) »),
+textes impersonnels, vouvoiement, traductions fr/en selon la langue de
+chaque boutique (contrairement au rappel d'expiration d'abonnement,
+resté français uniquement). Le clic (cloche ou push) ouvre
+`/commandes?statut=en_attente` — même principe que `?periode=semaine`
+pour le rapport hebdomadaire ci-dessus (lu une fois au montage via
+`window.location.search`, jamais `useSearchParams`, puis retiré de
+l'URL).
+
+**Planification : le cron Vercel existant suffit, pas besoin de
+`pg_cron`.** Abidjan n'observe jamais l'heure d'été (UTC+0 toute
+l'année) : `"0 20 * * *"` en UTC correspond donc exactement à 20h heure
+d'Abidjan, sans conversion ni créneau horaire personnalisé par boutique
+à gérer — une 4ᵉ entrée dans `vercel.json`, au même titre que les 3
+tâches déjà en place, largement dans les capacités du plan Vercel Hobby
+utilisé par ce projet (une exécution par jour, par tâche, à une heure
+fixe choisie à la création — aucune limite de nombre de tâches qui
+l'empêcherait). **L'heure est fixe à 20h dans cette version** : la
+changer plus tard ne coûte rien (modifier la chaîne cron dans
+`vercel.json` et redéployer), mais rester à une heure unique pour toutes
+les boutiques, pas un réglage par boutique — même limite déjà documentée
+pour le jour d'envoi du rapport hebdomadaire ci-dessus.
+
 ## Logo Doka (marque de la plateforme)
 
 Différent du logo de boutique (personnalisable par chaque commerçant dans
