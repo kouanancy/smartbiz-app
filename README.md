@@ -4940,6 +4940,224 @@ La route ne calcule aucun contenu de rapport elle-même : sa seule tâche
 est de déterminer les boutiques dues et de leur envoyer l'annonce
 générique.
 
+## Rappel quotidien « Commandes à emballer »
+
+Chaque soir à 20h heure d'Abidjan, pour chaque boutique (Paramètres,
+section « Notification push », activé par défaut —
+`businesses.notif_commandes_a_emballer_actif`) : s'il reste au moins une
+commande « à emballer », une notification en cloche et, si le push est
+activé sur au moins un appareil, une vraie notification Web Push —
+`app/api/cron/commandes-a-emballer`, même mécanisme Vercel Cron que les
+3 autres tâches planifiées de ce projet (`vercel.json`, protégé par le
+même `CRON_SECRET`). **Rien d'autre ne change** : aucun effet sur le
+stock, les totaux d'une commande ni la caisse — une lecture seule suivie
+d'une notification.
+
+**« À emballer » = `commandes.statut = 'en_attente'` ET** (déjà soldée —
+`commandes.solde`, posé uniquement par « Solder la commande », voir
+« Acomptes » plus haut — **une commande « Réservée » non soldée n'est
+jamais comptée** avant de l'être) **OU**, pour une commande sans aucun
+acompte versé, pas en attente d'un paiement Mobile Money à livrer (seul
+cas exclu : rien ne garantit que ce paiement sera reçu avant la
+livraison) — en paiement à la livraison, en récupération en boutique, ou
+déjà payée en totalité restent, eux, prêts quel que soit le mode de
+paiement choisi. Jamais de notification à la création d'une commande :
+uniquement ce rappel quotidien. La commande vient de Doka ou de la
+boutique en ligne (voir « Boutique en ligne » plus bas) sans aucune
+différence de traitement — les deux comptent exactement de la même
+façon. Calculé par une fonction SQL dédiée, en lecture seule
+(`commandes_a_emballer_par_boutique()`,
+`supabase-commandes-a-emballer-migration.sql`).
+
+**Un seul rappel par jour, jamais d'empilement** : une clé d'unicité par
+boutique et par date (`notifications.dedupe_key`, même mécanisme que le
+rappel d'expiration d'abonnement) empêche tout double envoi, même si la
+tâche planifiée était rejouée le même jour. Avant d'insérer le rappel du
+jour, tout rappel « Commandes à emballer » **non lu** de la veille (ou
+plus ancien) est supprimé — un seul rappel visible à la fois dans le
+centre de notifications tant que la liste reste non vide, jamais une
+pile de rappels anciens ; un rappel déjà lu, lui, n'est jamais supprimé
+(son historique reste consultable). Cette écriture se fait entièrement
+en SQL (`enregistrer_notification_commandes_a_emballer()`), jamais via un
+simple upsert PostgREST depuis la route : l'index unique sur `dedupe_key`
+est un index **partiel** (`where dedupe_key is not null`), et PostgreSQL
+exige de répéter ce même prédicat dans la clause `on conflict` pour le
+cibler — un simple `on conflict (dedupe_key) do nothing` échoue avec
+« there is no unique or exclusion constraint matching the ON CONFLICT
+specification » (vérifié en local), ce qu'un upsert générique côté client
+ne sait pas reproduire.
+
+**Contenu** : « Commandes à emballer » / « Vous avez {n} commande(s) à
+emballer : {numéros} » (3 numéros maximum, puis « et {k} autre(s) »),
+textes impersonnels, vouvoiement, traductions fr/en selon la langue de
+chaque boutique (contrairement au rappel d'expiration d'abonnement,
+resté français uniquement). Le clic (cloche ou push) ouvre
+`/commandes?statut=en_attente` — même principe que `?periode=semaine`
+pour le rapport hebdomadaire ci-dessus (lu une fois au montage via
+`window.location.search`, jamais `useSearchParams`, puis retiré de
+l'URL).
+
+**Planification : le cron Vercel existant suffit, pas besoin de
+`pg_cron`.** Abidjan n'observe jamais l'heure d'été (UTC+0 toute
+l'année) : `"0 20 * * *"` en UTC correspond donc exactement à 20h heure
+d'Abidjan, sans conversion ni créneau horaire personnalisé par boutique
+à gérer — une 4ᵉ entrée dans `vercel.json`, au même titre que les 3
+tâches déjà en place, largement dans les capacités du plan Vercel Hobby
+utilisé par ce projet (une exécution par jour, par tâche, à une heure
+fixe choisie à la création — aucune limite de nombre de tâches qui
+l'empêcherait). **L'heure est fixe à 20h dans cette version** : la
+changer plus tard ne coûte rien (modifier la chaîne cron dans
+`vercel.json` et redéployer), mais rester à une heure unique pour toutes
+les boutiques, pas un réglage par boutique — même limite déjà documentée
+pour le jour d'envoi du rapport hebdomadaire ci-dessus.
+
+## Performance et fiabilité (ouverture mobile, requêtes, index, images)
+
+**Cause réelle de « l'application ne s'ouvre plus sur téléphone » : aucun
+filet de récupération après un déploiement.** Ce projet déploie très
+souvent (chaque fonctionnalité livrée ici redéploie l'app) ; un onglet
+resté ouvert — ou, plus souvent sur téléphone, une icône ajoutée à l'écran
+d'accueil jamais réellement fermée entre deux visites — référence les
+fichiers JS d'un déploiement précédent. Une fois ce déploiement remplacé
+par le suivant, Next.js lève une `ChunkLoadError` (ou un échec d'import
+dynamique) au moment de charger un de ces fichiers, et sans limite
+d'erreur (`error.js`) nulle part dans le projet, l'app restait bloquée sur
+un écran d'erreur générique (ou blanc) sans aucun recours — jusqu'à ce que
+la personne pense elle-même à fermer et rouvrir l'app. Reproduit en
+pointant ce diagnostic directement sur le site déployé
+(`smartbiz-app-three.vercel.app`), viewport téléphone et réseau fortement
+ralenti (Chrome DevTools Protocol, ~400 kbit/s, 400 ms de latence) : le
+site lui-même s'est révélé sain sur un déploiement neuf (connexion,
+tableau de bord, Nouvelle commande, Commandes, Stock, Trésorerie ouvrent
+tous correctement, juste plus lentement) — aucune erreur JavaScript,
+aucune requête en échec, aucune page blanche sur un premier chargement.
+C'est précisément ce qui pointe vers un **vieux chunk périmé après
+déploiement** plutôt qu'un bug du code lui-même : invisible tant qu'on
+teste sur la dernière version, systématique pour qui garde l'app ouverte
+d'un déploiement à l'autre.
+
+**Corrigé par deux limites d'erreur (`app/error.js`, `app/global-error.js`)
+et une détection dédiée (`lib/chunkErrorRecovery.js`)** : toute erreur dont
+le message correspond à une `ChunkLoadError`/un échec d'import dynamique
+déclenche un **rechargement automatique, une seule fois par onglet**
+(`sessionStorage`, jamais `localStorage` — propre à cet onglet, jamais à
+tous les appareils) pour éviter une boucle si l'erreur persistait pour une
+tout autre raison. `app/error.js` couvre tout ce qui est rendu dans le
+layout racine (où `AuthProvider` reste monté au-dessus, donc toujours
+disponible) ; `app/global-error.js` est le filet ultime si le layout
+racine lui-même échoue (aucun contexte de l'app disponible à ce
+niveau-là — langue devinée depuis le navigateur, thème depuis
+`prefers-color-scheme`). Pour toute autre erreur (pas un chunk périmé), un
+simple écran avec un bouton pour recharger — plus jamais une page blanche
+sans recours. `public/sw.js` (notifications push uniquement, aucun cache
+hors ligne) reçoit en plus `skipWaiting()`/`clients.claim()` (une future
+version de ce fichier prend effet immédiatement, sans attendre la
+fermeture de tous les onglets) et un nettoyage défensif de tout Cache
+Storage qu'une version antérieure aurait pu créer — sans effet aujourd'hui
+(aucune ne le fait), une double précaution gratuite.
+
+**Requêtes non bornées, corrigées sans changer aucun résultat affiché** :
+
+- **Dashboard** chargeait l'historique **complet** des commandes livrées
+  de la boutique (aucune limite de date), pour n'en afficher jamais plus
+  que le mois en cours, le graphique (3 ou 6 mois selon le sélecteur) et
+  les 5 dernières — désormais borné aux 7 derniers mois (une marge d'un
+  mois au-delà des 6 affichables), même résultat affiché, remarquablement
+  moins de lignes transférées dès que la boutique a plus de quelques mois
+  d'historique. Le stock faible du même écran chargeait aussi `select("*")`
+  sur tous les articles actifs (photo, prix, catégorie...) pour n'en lire
+  que le nom et le stock — réduit aux deux colonnes réellement affichées.
+- **Articles** recalculait la marge totale du stock filtré en chargeant
+  **toutes** les lignes filtrées (sans pagination) pour les additionner
+  dans le navigateur, à chaque changement de filtre ou de recherche — un
+  parcours complet de la table à chaque frappe. Remplacé par un `SUM` posé
+  côté base (`articles_marge_totale()`, `supabase-articles-marge-totale-
+  migration.sql`, `security invoker` — les policies RLS s'appliquent
+  normalement) : exactement la même formule, calculée une seule fois par
+  PostgreSQL, sans jamais transférer les lignes elles-mêmes.
+- **Liste des commandes** (et son export Excel, qui partageait la même
+  sélection) embarquait, pour chaque commande de chaque page, le prix de
+  vente/d'achat/les frais annexes/la photo de chaque article vendu et les
+  coordonnées complètes du client — alors que ni la liste à l'écran ni
+  l'export n'en lisent jamais que le nom. Réduit aux colonnes
+  effectivement affichées.
+
+**Index manquants, migration additive** (`supabase-index-performance-
+migration.sql`, à exécuter une fois, de préférence hors forte affluence —
+`commandes`/`commande_lignes` grandissent avec l'historique et n'avaient
+jusqu'ici aucun index au-delà de leur clé primaire) : `commandes
+(business_id, statut, created_at desc)` — la table la plus interrogée de
+toute l'app (Dashboard, liste des commandes, rappel « Commandes à
+emballer », Trésorerie...) ; `commandes(client_id)` pour l'historique
+d'une fiche client ; `commande_lignes(commande_id)` et
+`commande_lignes(article_id)` — une référence vers une autre table
+n'est **jamais** indexée automatiquement côté référençant en PostgreSQL,
+contrairement à une idée reçue, ce qui obligeait un parcours complet de
+`commande_lignes` pour retrouver les lignes d'une seule commande ou d'un
+seul article ; `articles(business_id, actif)` et
+`articles(business_id, categorie_id)` ; `clients(business_id, actif)` ;
+`push_subscriptions(business_id)`. Chaque index testé sur une base
+PostgreSQL locale (création propre, requête de vérification incluse dans
+le fichier, `EXPLAIN` confirmant qu'il peut être utilisé).
+
+**Images téléversées, redimensionnées avant envoi** (`lib/imageResize.js`,
+appelé depuis `components/ImageUploadField.js`) : une photo plus large que
+1600 px sur son plus grand côté (typiquement une photo prise directement
+avec un téléphone, plusieurs Mo) est redessinée sur un `<canvas>` à cette
+taille avant d'être envoyée — jamais affichée ailleurs dans l'app plus
+grande qu'une vignette, donc aucune différence visible. PNG reste en PNG
+(jamais basculé en JPEG, qui perdrait une transparence de logo) ; les
+autres formats ressortent en JPEG (qualité 88 %, déjà le format utilisé
+partout ailleurs pour une photo d'article) ; si le réencodage ne fait pas
+gagner de place, le fichier d'origine est envoyé tel quel. **Volontairement
+désactivé** (`resize={false}`) pour un justificatif de paiement
+(`components/PaiementAbonnement.js`, la lisibilité d'un document prime) et
+pour le QR code Wave (`app/(app)/admin/page.js`, une compression avec
+perte pourrait le rendre illisible par un scanner) — un réglage par appel,
+jamais une bascule globale.
+
+**Vérifié et laissé inchangé** (pistes du cahier des charges qui ne sont
+pas des bugs, après vérification) : le sondage du centre de notifications
+(`lib/NotificationsProvider.js`, une fois par minute, déjà raisonnable
+pour un contenu qui ne change que quelques fois par jour) ; aucun sondage
+périodique côté boutique en ligne (la liaison avec le site NHL fonctionne
+en sens inverse — le site NHL appelle l'API de Doka à la création d'une
+commande, Doka n'interroge jamais le site NHL) ; `recharts` (Dashboard,
+Trésorerie, Admin) n'est importé que dans ces 3 pages, jamais dans un
+composant partagé (Sidebar, mise en page) — Next.js le découpe déjà par
+route, aucune autre page ne le charge ; les polices Google Fonts du layout
+racine utilisent déjà `display=swap` (jamais de texte invisible en
+attendant leur chargement).
+
+**Limites des offres gratuites à surveiller** (vérifié dans le code et la
+configuration, rien ne peut être automatisé depuis le dépôt — tout se
+règle dans les tableaux de bord respectifs) :
+
+- **Vercel, offre Hobby** : explicitement réservée à un usage personnel
+  non commercial dans les conditions de Vercel — à vérifier/décider avec
+  l'administratrice, Doka étant un produit commercial (abonnements
+  payants). Le nombre de tâches planifiées (4 avec ce dépôt) n'est plus un
+  facteur limitant sur cette offre, mais chacune ne peut s'exécuter qu'une
+  fois par jour, à l'heure choisie dans `vercel.json` (déjà la contrainte
+  suivie par les 4 tâches de ce projet). La durée maximale d'une fonction
+  serverless (route `/api/...`) est limitée sur cette offre : les routes
+  cron qui bouclent sur chaque boutique concernée (rappel d'expiration,
+  rapport hebdomadaire, Commandes à emballer) grandiront avec le nombre de
+  boutiques actives — à surveiller dans l'onglet Functions/Logs du tableau
+  de bord Vercel si ce nombre croît fortement.
+- **Supabase, offre gratuite** : stockage de fichiers limité (photos
+  d'articles, logos, justificatifs, QR codes, PDF de confirmations
+  publiques) et bande passante sortante limitée par mois — les deux
+  profitent directement du redimensionnement d'images ci-dessus. Taille de
+  base de données limitée : à surveiller à mesure que l'historique des
+  commandes grandit (Paramètres du projet Supabase, onglet Usage/Database).
+  Un projet gratuit inactif peut être mis en pause après une période sans
+  activité — sans incidence tant que des commerçants utilisent l'app
+  régulièrement.
+
+Ces deux derniers points se vérifient et se gèrent entièrement dans les
+tableaux de bord Vercel/Supabase, jamais depuis ce dépôt.
+
 ## Logo Doka (marque de la plateforme)
 
 Différent du logo de boutique (personnalisable par chaque commerçant dans

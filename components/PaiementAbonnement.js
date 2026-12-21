@@ -234,6 +234,7 @@ export default function PaiementAbonnement({ business, plan }) {
           businessId={business.id}
           folder="justificatifs-paiement"
           value=""
+          resize={false}
           onChange={(url) => {
             setJustificatifDraft(url);
             if (url) setErreurMsg("");

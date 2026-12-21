@@ -3,11 +3,17 @@
 import { useRef, useState } from "react";
 import { Image as ImageIcon, Upload, X } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
+import { redimensionnerImageSiNecessaire } from "@/lib/imageResize";
 
 const BUCKET = "article-photos";
 const MAX_SIZE_MB = 5;
 
-export default function ImageUploadField({ label, businessId, folder, value, onChange }) {
+// resize=false (components/PaiementAbonnement.js, justificatif de
+// paiement) : un document doit rester lisible à sa qualité d'origine,
+// jamais réencodé — contrairement à une photo d'article ou un logo,
+// jamais affichés ailleurs dans l'app plus grand qu'une vignette, voir
+// lib/imageResize.js.
+export default function ImageUploadField({ label, businessId, folder, value, onChange, resize = true }) {
   const fileInputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -41,12 +47,18 @@ export default function ImageUploadField({ label, businessId, folder, value, onC
     setPreviewUrl(localPreview);
 
     try {
-      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      // Fichier réellement envoyé (potentiellement redimensionné) —
+      // jamais ce qui sert à l'aperçu local ci-dessus (localPreview reste
+      // l'original, affiché instantanément sans attendre le
+      // redimensionnement). Désactivable (voir `resize` plus haut) pour un
+      // document qui doit garder sa qualité d'origine.
+      const fichierEnvoye = resize ? await redimensionnerImageSiNecessaire(file) : file;
+      const ext = (fichierEnvoye.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
       const path = `${businessId}/${folder ? `${folder}/` : ""}${crypto.randomUUID()}.${ext}`;
-      const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, file, {
+      const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, fichierEnvoye, {
         cacheControl: "3600",
         upsert: false,
-        contentType: file.type,
+        contentType: fichierEnvoye.type,
       });
       if (uploadError) throw uploadError;
 

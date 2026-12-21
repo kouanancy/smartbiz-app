@@ -41,6 +41,11 @@ export default function ParametresPage() {
   const [rapportHebdoActif, setRapportHebdoActif] = useState(business?.rapport_hebdo_actif || false);
   const [rapportHebdoJour, setRapportHebdoJour] = useState(business?.rapport_hebdo_jour_semaine ?? 0);
   const [rapportHebdoMsg, setRapportHebdoMsg] = useState("");
+  // Activé PAR DÉFAUT (contrairement au rapport hebdomadaire ci-dessus) —
+  // voir supabase-commandes-a-emballer-migration.sql, colonne
+  // notif_commandes_a_emballer_actif, par défaut true côté base.
+  const [commandesAEmballerActif, setCommandesAEmballerActif] = useState(business?.notif_commandes_a_emballer_actif ?? true);
+  const [commandesAEmballerMsg, setCommandesAEmballerMsg] = useState("");
   const [tauxDeviseDraft, setTauxDeviseDraft] = useState(business?.taux_change_devise || "EUR");
   const [tauxValeurDraft, setTauxValeurDraft] = useState(business?.taux_change_valeur != null ? String(business.taux_change_valeur) : "655.957");
   const [tauxMsg, setTauxMsg] = useState("");
@@ -306,6 +311,16 @@ export default function ParametresPage() {
     if (error) {
       setRapportHebdoActif(!checked);
       setRapportHebdoMsg(t("common.error", { message: error.message }));
+    }
+  }
+
+  async function toggleCommandesAEmballerActif(checked) {
+    setCommandesAEmballerActif(checked);
+    setCommandesAEmballerMsg("");
+    const { error } = await updateBusiness({ notif_commandes_a_emballer_actif: checked });
+    if (error) {
+      setCommandesAEmballerActif(!checked);
+      setCommandesAEmballerMsg(t("common.error", { message: error.message }));
     }
   }
 
@@ -843,6 +858,20 @@ export default function ParametresPage() {
             ))}
           </div>
         </div>
+
+        <hr style={{ border: "none", borderTop: "1px solid var(--line)", margin: "14px 0" }} />
+
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginBottom: 6, cursor: "pointer" }}>
+          <input type="checkbox" checked={commandesAEmballerActif} onChange={(e) => toggleCommandesAEmballerActif(e.target.checked)} />
+          {t("parametres.commandesAEmballerActifLabel")}
+        </label>
+        <p style={{ fontSize: 12, color: "var(--muted)", margin: 0 }}>{t("parametres.commandesAEmballerSub")}</p>
+
+        {commandesAEmballerMsg && (
+          <div className="sb-badge sb-badge-coral" style={{ display: "block", marginTop: 12, fontSize: 12.5, padding: "8px 12px" }}>
+            {commandesAEmballerMsg}
+          </div>
+        )}
       </div>
 
       {/* L'abonnement/la formule ne concernent jamais un compte

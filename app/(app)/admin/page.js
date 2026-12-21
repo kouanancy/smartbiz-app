@@ -433,6 +433,7 @@ export default function AdminPage() {
             businessId={business.id}
             folder="wave-qr"
             value={waveQrDraft}
+            resize={false}
             onChange={(url) => {
               setWaveQrDraft(url);
               setWaveMsg("");

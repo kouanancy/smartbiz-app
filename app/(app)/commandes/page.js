@@ -18,8 +18,22 @@ const STATUT_BADGE_CLASS = {
   annulee: "sb-badge-coral",
 };
 
+// Clés valides du filtre statut de cette page (voir filtresStatut plus
+// bas, qui ne diffère que par les libellés traduits) — constante stable
+// au niveau module, pour que le useEffect de lecture de ?statut= (voir
+// plus bas) n'ait pas besoin d'attendre le premier rendu pour connaître
+// les valeurs acceptées.
+const FILTRES_STATUT_KEYS = ["toutes", "en_attente", "livree"];
+
+// Réduit aux colonnes réellement lues par cette page (liste ET export
+// Excel ci-dessous, qui partagent cette même sélection) : ni les
+// coordonnées du client au-delà de son nom, ni le prix/coût/photo de
+// chaque article vendu, ni le montant de chaque acompte (seul son statut
+// sert à afficher le badge « Réservée ») n'y apparaissent jamais — ce qui
+// suit reste la même sélection qu'avant pour toute colonne réellement
+// utilisée, seules les colonnes inutiles ont été retirées.
 const COMMANDE_SELECT =
-  "*, clients(nom, telephone, adresse, email), commande_lignes(id, article_id, quantite, prix_vente, prix_achat, frais_annexes, offert, articles(nom, unite, image_url)), commande_acomptes(montant, statut), retours(id, retour_lignes(commande_ligne_id, quantite))";
+  "*, clients(nom), commande_lignes(id, quantite, offert, articles(nom, unite)), commande_acomptes(statut), retours(id, retour_lignes(commande_ligne_id, quantite))";
 
 export default function CommandesPage() {
   const { business } = useAuth();
@@ -48,6 +62,23 @@ export default function CommandesPage() {
     },
     [filtreStatut, filtreBoutiqueEnLigne]
   );
+
+  // Destination du rappel quotidien « Commandes à emballer » (voir
+  // app/api/cron/commandes-a-emballer) : /commandes?statut=en_attente
+  // ouvre directement cette page avec le filtre déjà réglé sur "En
+  // attente", plutôt que sur "Toutes" par défaut. Lu une seule fois au
+  // montage (window.location.search, jamais useSearchParams — même
+  // principe déjà en place pour ?periode= sur Trésorerie et ?tour= sur le
+  // Dashboard) puis retiré de l'URL une fois appliqué, pour ne pas
+  // re-déclencher si la page est rafraîchie/partagée.
+  useEffect(() => {
+    const statutParam = new URLSearchParams(window.location.search).get("statut");
+    if (FILTRES_STATUT_KEYS.includes(statutParam)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- window.location n'est lisible que côté client, ce déclenchement ponctuel (au montage) ne peut pas se faire pendant le rendu
+      setFiltreStatut(statutParam);
+      router.replace("/commandes");
+    }
+  }, [router]);
 
   // Compteur "en attente" du badge, toujours global (indépendant du filtre
   // statut affiché).

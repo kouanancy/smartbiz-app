@@ -94,17 +94,29 @@ export default function DashboardPage() {
 
     async function load() {
       setLoading(true);
+      // Bornée aux 7 derniers mois (jamais affichée au-delà de 6 mois —
+      // "Semestre", voir buildEvolution ci-dessus — marge d'un mois en plus
+      // pour ne jamais perdre une commande en fin de mois selon le fuseau)
+      // : évite de recharger tout l'historique de la boutique à chaque
+      // ouverture du Dashboard, qui ne regarde jamais plus loin que ça
+      // (buildEvolution, caDuMois/margeDuMois, dernieresCommandes) — aucun
+      // changement du résultat affiché, uniquement du volume transféré.
+      const depuis = new Date();
+      depuis.setMonth(depuis.getMonth() - 7);
       const [commandesRes, articlesRes, clientsRes] = await Promise.all([
         supabase
           .from("commandes")
           .select("id, numero, created_at, ca, marge, remise_montant, clients(nom)")
           .eq("business_id", business.id)
           .eq("statut", "livree")
+          .gte("created_at", depuis.toISOString())
           .order("created_at", { ascending: false }),
         // Un article désactivé n'est pas compté dans les indicateurs de
         // stock (voir supabase-articles-actif-migration.sql) — jamais
-        // dans les alertes de rupture/seuil ci-dessous.
-        supabase.from("articles").select("*").eq("business_id", business.id).eq("actif", true),
+        // dans les alertes de rupture/seuil ci-dessous. Seules nom/stock/
+        // seuil sont lues plus bas (jamais le reste de la fiche article,
+        // image comprise) — select() réduit au strict nécessaire.
+        supabase.from("articles").select("nom, stock, seuil").eq("business_id", business.id).eq("actif", true),
         supabase.from("clients").select("id", { count: "exact", head: true }).eq("business_id", business.id),
       ]);
       if (!active) return;
