@@ -16,7 +16,7 @@ import PrintPreviewModal from "@/components/PrintPreviewModal";
 
 const PERIODE_JOURS = { semaine: 7, mois: 30, trimestre: 90, semestre: 180, annee: 365 };
 const PERIODES = ["tous", "semaine", "mois", "trimestre", "semestre", "annee"];
-const TYPES = ["tous", "livraison", "acompte", "retour", "dime", "apport", "prelevement", "sortie_achat", "ouverture"];
+const TYPES = ["tous", "livraison", "acompte", "retour", "dime", "apport", "prelevement", "sortie_achat", "depense", "ouverture"];
 
 // Regroupement des valeurs brutes de caisse_mouvements.type (voir
 // supabase-caisse-migration.sql) sous un filtre plus parlant pour une
@@ -32,6 +32,7 @@ const TYPES_SQL = {
   apport: ["apport"],
   prelevement: ["prelevement", "transfert_marge_achats"],
   sortie_achat: ["sortie_achat"],
+  depense: ["depense", "depense_annulee"],
   ouverture: ["ouverture"],
 };
 

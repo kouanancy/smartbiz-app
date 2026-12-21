@@ -5158,6 +5158,93 @@ règle dans les tableaux de bord respectifs) :
 Ces deux derniers points se vérifient et se gèrent entièrement dans les
 tableaux de bord Vercel/Supabase, jamais depuis ce dépôt.
 
+## Dépenses de caisse, frais annexes multiples et choix de l'origine d'un paiement fournisseur
+
+Trois évolutions du module Achats (`module_achats_actif`), livrées
+ensemble car elles partagent le même modèle « Prélever sur » entre les
+deux lignes du journal de caisse (`fonds_roulement` et `marge_reelle`,
+voir « Trésorerie » plus haut). Trois migrations SQL additives à
+exécuter manuellement avant la fusion :
+`supabase-caisse-depenses-migration.sql`,
+`supabase-commande-fournisseur-frais-migration.sql` (après la
+précédente **et** `supabase-commandes-fournisseurs-migration.sql`) et
+`supabase-paiement-fournisseur-origine-migration.sql` (après les deux
+précédentes).
+
+**Dépenses de caisse.** Jusqu'ici, la Caisse ne suivait que les sorties
+liées à un achat de stock (`enregistrer_sortie_achat()`). Les sorties
+qui ne sont pas des achats — campagne et marketing, cadeaux hors stock,
+abonnements et souscriptions, emballage, transport, autre — ont
+désormais leur propre table `caisse_depenses` et leur propre fonction
+`enregistrer_depense()` : la boutique choisit explicitement de prélever
+sur la **marge disponible** (par défaut, hors dîme à verser) ou sur le
+**fonds de roulement**, sans aucun complément automatique d'une ligne à
+l'autre si le solde choisi est insuffisant — refus net, montant
+manquant indiqué. Une dépense n'est jamais modifiable ni supprimable :
+le bouton « Annuler la dépense » (motif obligatoire) crée l'écriture
+inverse exacte, qui remet l'argent sur sa ligne d'origine, jamais sur
+l'autre. Bouton « Enregistrer une dépense » et lien « Voir les
+dépenses » dans la section Caisse de la Trésorerie ; la page Dépenses
+liste par pages de 10, filtre par période et par catégorie, affiche le
+total par catégorie et la « Marge après dépenses » (marge réelle de la
+période moins les dépenses prélevées sur la marge). Les dépenses (et
+leurs annulations) apparaissent aussi dans le journal de caisse
+existant, avec son filtre par type, son aperçu, son PDF et son export
+Excel — aucun code neuf nécessaire là, le filtre `depense` s'ajoute
+simplement à ceux déjà en place.
+
+**Frais annexes multiples sur une commande fournisseur.** Le champ
+unique « Frais annexes prévus » est remplacé par une liste de frais
+(`commande_fournisseur_frais`) : libellé, date, montant (avec le même
+convertisseur de devise que le coût d'achat), ajoutables tant que la
+commande n'est ni reçue ni annulée. La migration reprend chaque frais
+prévu déjà saisi (montant supérieur à zéro) comme premier frais
+« Frais prévus », sans toucher à l'ancienne colonne ni perdre de
+donnée — elle reste en base, à titre d'archive, mais n'est plus jamais
+écrite par l'application. Un frais reste modifiable ou supprimable
+tant qu'aucun paiement ni aucune réception ne l'a utilisé ; dès qu'il
+l'est (`montant_reparti > 0` ou payé immédiatement), il se verrouille
+(icône de cadenas) — une erreur se corrige alors par une écriture
+inverse, jamais par une modification en place. Le bouton « Ajouter des
+frais supplémentaires » propose une case « Payer maintenant » (mode
+Mobile Money, Espèces ou virement, avec le même choix d'origine que
+ci-dessous) qui enregistre aussitôt le paiement correspondant et
+verrouille ce frais précis, mais seulement une fois ce paiement
+réellement passé — jamais avant, pour qu'un paiement resté en échec ne
+laisse jamais un frais verrouillé sans argent réellement sorti. À la
+création d'une réception depuis la commande, le champ « frais annexes
+réels » est pré-rempli avec ce qui reste à répartir (total des frais
+moins déjà réparti), ajustable avant validation ; la validation reporte
+le montant réellement utilisé sur les frais existants, du plus ancien
+au plus récent, et crée au besoin un frais « Ajustement » si la
+réception consomme plus que ce qui restait à répartir. Annuler une
+réception restitue exactement ce qu'elle avait réparti et supprime cet
+« Ajustement » s'il n'a plus d'usage ; comme pour le stock, seule la
+réception la plus récente à avoir réparti un frais donné peut être
+annulée. Le bon de commande PDF reste visuellement inchangé : toujours
+un seul total de frais annexes, jamais le détail interne des frais.
+
+**Choix de l'origine d'un paiement fournisseur.** `enregistrer_sortie_
+achat()` prenait jusqu'ici toujours la sortie en priorité sur le fonds
+de roulement, un complément depuis la marge disponible n'étant qu'une
+option calculée par l'écran lui-même. Quand ce complément dépassait
+lui-même la marge disponible, le bouton de confirmation se contentait
+de se griser sans jamais expliquer pourquoi — lu comme un paiement
+refusé pour « montant non disponible » sans autre explication. La page
+d'enregistrement d'un paiement fournisseur (marchandise ou frais
+annexes) propose désormais « Prélever sur » avec les deux lignes,
+soldes affichés, Fonds de roulement par défaut : si la ligne choisie ne
+suffit pas, un message nomme exactement ce qui lui manque, avec la
+possibilité de compléter avec l'autre ligne si elle suffit (tracé comme
+un transfert dans le journal) ; si les deux lignes réunies ne suffisent
+toujours pas, le paiement est refusé avec le montant total manquant et
+un lien direct vers « Apport de fonds ». La date du paiement peut être
+dans le passé, jamais avant la date de départ de la caisse (message
+invitant à ajuster le solde d'ouverture ou à faire un apport de fonds)
+ni dans le futur. Tout reste atomique, verrouillé par boutique,
+protégé contre le double clic par une clé d'idempotence, et plafonné au
+reste dû.
+
 ## Logo Doka (marque de la plateforme)
 
 Différent du logo de boutique (personnalisable par chaque commerçant dans

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, HandCoins, PiggyBank } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, HandCoins, PiggyBank, Receipt } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase } from "@/lib/format";
@@ -69,9 +69,14 @@ export default function CaisseSection() {
         <div className="sb-section-title" style={{ display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
           <PiggyBank size={15} /> {t("caisse.title")}
         </div>
-        <Link href="/tresorerie/caisse" className="sb-btn sb-btn-ghost">
-          {t("caisse.voirJournal")} <ChevronRight size={14} />
-        </Link>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Link href="/tresorerie/caisse/depenses" className="sb-btn sb-btn-ghost">
+            {t("depenses.voirDepenses")} <ChevronRight size={14} />
+          </Link>
+          <Link href="/tresorerie/caisse" className="sb-btn sb-btn-ghost">
+            {t("caisse.voirJournal")} <ChevronRight size={14} />
+          </Link>
+        </div>
       </div>
 
       <div className="sb-grid-stats sb-grid-stats-4" style={{ marginBottom: 14 }}>
@@ -109,6 +114,9 @@ export default function CaisseSection() {
         </button>
         <button className="sb-btn sb-btn-ghost" style={{ flex: "0 0 auto" }} onClick={() => router.push("/tresorerie/caisse/geste/prelevement")}>
           <ArrowUpFromLine size={14} /> {t("caisse.prelevementPersonnel")}
+        </button>
+        <button className="sb-btn sb-btn-ghost" style={{ flex: "0 0 auto" }} onClick={() => router.push("/tresorerie/caisse/depense/nouvelle")}>
+          <Receipt size={14} /> {t("depenses.nouvelle")}
         </button>
       </div>
     </div>

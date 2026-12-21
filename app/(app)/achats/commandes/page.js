@@ -64,7 +64,7 @@ export default function CommandesFournisseursPage() {
     async function load() {
       let query = supabase
         .from("commandes_fournisseurs")
-        .select("*, fournisseurs(nom), commande_fournisseur_lignes(quantite_commandee, cout_unitaire_prevu)", { count: "exact" })
+        .select("*, fournisseurs(nom), commande_fournisseur_lignes(quantite_commandee, cout_unitaire_prevu), commande_fournisseur_frais(montant)", { count: "exact" })
         .eq("business_id", business.id);
       if (statutFiltre !== "tous") query = query.eq("statut", statutFiltre);
       if (fournisseurFiltre !== "tous") query = query.eq("fournisseur_id", fournisseurFiltre);
@@ -140,7 +140,7 @@ export default function CommandesFournisseursPage() {
               </thead>
               <tbody>
                 {commandes.map((c) => {
-                  const total = (c.commande_fournisseur_lignes || []).reduce((s, l) => s + l.quantite_commandee * l.cout_unitaire_prevu, 0) + (c.frais_annexes_prevus || 0);
+                  const total = (c.commande_fournisseur_lignes || []).reduce((s, l) => s + l.quantite_commandee * l.cout_unitaire_prevu, 0) + (c.commande_fournisseur_frais || []).reduce((s, f) => s + f.montant, 0);
                   return (
                     <tr
                       key={c.id}

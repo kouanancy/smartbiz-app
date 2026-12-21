@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Banknote, CheckCircle2, Download, Plus, RotateCcw, Trash2, TruckIcon, XCircle } from "lucide-react";
+import { ArrowLeft, Banknote, CheckCircle2, Download, Lock, Plus, RotateCcw, Trash2, TruckIcon, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, dateLocale, tronquerMilieuNom } from "@/lib/format";
@@ -20,8 +20,16 @@ const STATUT_BADGE_CLASS = {
 const MODIFIABLE = ["brouillon", "commandee", "partiellement_recue"];
 const LONGUEUR_NOM_IMPRESSION = 40;
 
-function totalCommande(commande, lignes) {
-  return lignes.reduce((s, l) => s + l.quantite_commandee * l.cout_unitaire_prevu, 0) + (commande?.frais_annexes_prevus || 0);
+function totalFrais(frais) {
+  return frais.reduce((s, f) => s + f.montant, 0);
+}
+
+function fraisVerrouille(f) {
+  return f.montant_reparti > 0 || f.paye_immediatement;
+}
+
+function totalCommande(lignes, frais) {
+  return lignes.reduce((s, l) => s + l.quantite_commandee * l.cout_unitaire_prevu, 0) + totalFrais(frais);
 }
 
 function payeNet(paiements) {
@@ -38,6 +46,7 @@ export default function CommandeFournisseurDetailPage() {
 
   const [commande, setCommande] = useState(undefined);
   const [lignes, setLignes] = useState([]);
+  const [frais, setFrais] = useState([]);
   const [paiements, setPaiements] = useState([]);
   const [platformLogo, setPlatformLogo] = useState("");
 
@@ -54,11 +63,13 @@ export default function CommandeFournisseurDetailPage() {
       .maybeSingle();
     setCommande(cmd || null);
     if (!cmd) return;
-    const [lignesRes, paiementsRes] = await Promise.all([
+    const [lignesRes, fraisRes, paiementsRes] = await Promise.all([
       supabase.from("commande_fournisseur_lignes").select("*, articles(nom, code, unite, image_url)").eq("commande_fournisseur_id", cmd.id).order("created_at", { ascending: true }),
+      supabase.from("commande_fournisseur_frais").select("*").eq("commande_fournisseur_id", cmd.id).order("date_frais", { ascending: true }).order("created_at", { ascending: true }),
       supabase.from("commande_fournisseur_paiements").select("*").eq("commande_fournisseur_id", cmd.id).order("created_at", { ascending: false }),
     ]);
     setLignes(lignesRes.data || []);
+    setFrais(fraisRes.data || []);
     setPaiements(paiementsRes.data || []);
   }
 
@@ -81,7 +92,9 @@ export default function CommandeFournisseurDetailPage() {
   const modifiable = commande && MODIFIABLE.includes(commande.statut);
   const nomLigne = (l) => l.articles?.nom || l.nom_nouvel_article || "—";
   const uniteLigne = (l) => l.articles?.unite || l.unite;
-  const total = commande ? totalCommande(commande, lignes) : 0;
+  const totalMarchandise = lignes.reduce((s, l) => s + l.quantite_commandee * l.cout_unitaire_prevu, 0);
+  const totalFraisValue = totalFrais(frais);
+  const total = totalMarchandise + totalFraisValue;
   const paye = payeNet(paiements);
   const resteDu = Math.max(0, total - paye);
 
@@ -94,8 +107,21 @@ export default function CommandeFournisseurDetailPage() {
     charger();
   }
 
-  async function majFraisPrevus(valeur) {
-    await supabase.from("commandes_fournisseurs").update({ frais_annexes_prevus: Number(valeur) || 0 }).eq("id", commande.id);
+  async function majFrais(f, champs) {
+    const { error } = await supabase.from("commande_fournisseur_frais").update(champs).eq("id", f.id);
+    if (error) {
+      setActionError(error.message);
+      return;
+    }
+    charger();
+  }
+
+  async function supprimerFrais(f) {
+    const { error } = await supabase.from("commande_fournisseur_frais").delete().eq("id", f.id);
+    if (error) {
+      setActionError(error.message);
+      return;
+    }
     charger();
   }
 
@@ -202,27 +228,102 @@ export default function CommandeFournisseurDetailPage() {
           </div>
         )}
 
-        <div className="sb-form-grid" style={{ marginTop: 14, maxWidth: 240 }}>
-          <div className="sb-field" style={{ margin: 0 }}>
-            <label>{t("commandesFournisseurs.fraisAnnexesPrevusLabel")}</label>
-            {modifiable ? (
-              <input
-                className="sb-input"
-                type="number"
-                min={0}
-                defaultValue={commande.frais_annexes_prevus}
-                onBlur={(e) => majFraisPrevus(e.target.value)}
-              />
-            ) : (
-              <div style={{ fontSize: 14, fontWeight: 600 }}>{fmt(commande.frais_annexes_prevus)}</div>
-            )}
-          </div>
+      </div>
+
+      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+          <div className="sb-section-title" style={{ margin: 0 }}>{t("commandesFournisseurs.fraisAnnexesTitle")}</div>
+          {modifiable && (
+            <button className="sb-btn sb-btn-primary" onClick={() => router.push(`/achats/commandes/${commande.id}/frais/nouveau`)}>
+              <Plus size={14} /> {t("commandesFournisseurs.ajouterFrais")}
+            </button>
+          )}
         </div>
+
+        {frais.length === 0 ? (
+          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandesFournisseurs.aucunFrais")}</p>
+        ) : (
+          <div className="sb-table-scroll">
+            <table className="sb-table">
+              <thead>
+                <tr>
+                  <th>{t("commandesFournisseurs.colFrais")}</th>
+                  <th>{t("commandesFournisseurs.colLibelle")}</th>
+                  <th>{t("commandesFournisseurs.colDate")}</th>
+                  <th style={{ textAlign: "right" }}>{t("commandesFournisseurs.colMontant")}</th>
+                  {modifiable && <th></th>}
+                </tr>
+              </thead>
+              <tbody>
+                {frais.map((f, i) => {
+                  const verrouille = fraisVerrouille(f);
+                  return (
+                    <tr key={f.id}>
+                      <td className="sb-mono">{t("commandesFournisseurs.fraisNumero", { n: i + 1 })}</td>
+                      <td>
+                        {modifiable && !verrouille ? (
+                          <input
+                            className="sb-input"
+                            defaultValue={f.libelle}
+                            onBlur={(e) => e.target.value.trim() && e.target.value !== f.libelle && majFrais(f, { libelle: e.target.value.trim() })}
+                          />
+                        ) : (
+                          <span className="sb-nom-tronque" title={f.libelle}>
+                            {f.libelle}
+                            {verrouille && <Lock size={11} style={{ marginLeft: 6, verticalAlign: "middle", color: "var(--muted)" }} />}
+                          </span>
+                        )}
+                      </td>
+                      <td className="sb-mono">
+                        {modifiable && !verrouille ? (
+                          <input className="sb-input" type="date" defaultValue={f.date_frais} onBlur={(e) => e.target.value !== f.date_frais && majFrais(f, { date_frais: e.target.value })} />
+                        ) : (
+                          new Date(f.date_frais).toLocaleDateString(dateLocale(business?.langue))
+                        )}
+                      </td>
+                      <td className="sb-mono" style={{ textAlign: "right" }}>
+                        {modifiable && !verrouille ? (
+                          <input
+                            className="sb-input"
+                            type="number"
+                            min={1}
+                            defaultValue={f.montant}
+                            style={{ textAlign: "right" }}
+                            onBlur={(e) => Number(e.target.value) > 0 && Number(e.target.value) !== f.montant && majFrais(f, { montant: Number(e.target.value) })}
+                          />
+                        ) : (
+                          fmt(f.montant)
+                        )}
+                      </td>
+                      {modifiable && (
+                        <td>
+                          {!verrouille && (
+                            <button className="sb-btn sb-btn-ghost" style={{ padding: "3px 6px" }} onClick={() => supprimerFrais(f)}>
+                              <Trash2 size={12} />
+                            </button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <aside className="sb-split-aside">
       <div className="sb-card" style={{ marginBottom: 16 }}>
         <div className="sb-section-title" style={{ fontSize: 13 }}>{t("commandesFournisseurs.recapTitle")}</div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
+          <span style={{ color: "var(--muted)" }}>{t("commandesFournisseurs.colTotalMarchandise")}</span>
+          <span className="sb-mono">{fmt(totalMarchandise)}</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
+          <span style={{ color: "var(--muted)" }}>{t("commandesFournisseurs.colTotalFrais")}</span>
+          <span className="sb-mono">{fmt(totalFraisValue)}</span>
+        </div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
           <span style={{ color: "var(--muted)" }}>{t("commandesFournisseurs.colTotal")}</span>
           <span className="sb-mono">{fmt(total)}</span>
@@ -384,7 +485,7 @@ export default function CommandeFournisseurDetailPage() {
 
             <div className="sb-reception-print-totals sb-pdf-no-split">
               <div className="sb-reception-print-totals-block">
-                <div><span>{t("achats.recapFraisAnnexes")}</span><strong>{fmt(commande.frais_annexes_prevus)}</strong></div>
+                <div><span>{t("achats.recapFraisAnnexes")}</span><strong>{fmt(totalFrais(frais))}</strong></div>
                 <div className="total"><span>{t("achats.recapTotal")}</span><strong>{fmt(total)}</strong></div>
               </div>
             </div>
