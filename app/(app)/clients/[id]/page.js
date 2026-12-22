@@ -7,6 +7,14 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, dateLocale } from "@/lib/format";
 import { t as tBase } from "@/lib/i18n";
+import { PAGE_SIZE } from "@/lib/constants";
+import Pagination from "@/components/Pagination";
+
+const STATUT_BADGE_CLASS = {
+  en_attente: "sb-badge-amber",
+  livree: "sb-badge-emerald",
+  annulee: "sb-badge-coral",
+};
 
 export default function ClientDetailPage() {
   const { business } = useAuth();
@@ -18,6 +26,9 @@ export default function ClientDetailPage() {
   const [client, setClient] = useState(undefined);
   const [stats, setStats] = useState({ count: 0, total: 0 });
   const [historique, setHistorique] = useState({ dernierAchat: null, produitFavori: null });
+  const [commandes, setCommandes] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
 
   async function chargerClient() {
     const { data } = await supabase.from("clients").select("*").eq("id", params.id).eq("business_id", business.id).maybeSingle();
@@ -79,6 +90,30 @@ export default function ClientDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chargerClient ferme sur business/params.id, redéfinie à chaque rendu mais toujours équivalente pour ces mêmes valeurs
   }, [business?.id, params.id]);
 
+  // Historique de commandes de ce client — liste de consultation, paginée
+  // à 10 comme toutes les listes de l'app, aucune action (voir app/(app)/
+  // commandes/[id]/page.js pour la même règle sur les acomptes/retours).
+  useEffect(() => {
+    if (!business?.id || !params.id) return;
+    let active = true;
+    async function load() {
+      const { data, count } = await supabase
+        .from("commandes")
+        .select("id, numero, created_at, statut, ca, remise_montant", { count: "exact" })
+        .eq("business_id", business.id)
+        .eq("client_id", params.id)
+        .order("created_at", { ascending: false })
+        .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+      if (!active) return;
+      setCommandes(data || []);
+      setTotalCount(count || 0);
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [business?.id, params.id, page]);
+
   async function desactiverClient() {
     const { error } = await supabase.from("clients").update({ actif: false }).eq("id", client.id);
     if (error) {
@@ -126,26 +161,62 @@ export default function ClientDetailPage() {
   }
 
   const desactive = client.actif === false;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   return (
-    <div className="sb-page-detail">
+    <div className="sb-page-wide">
       <button className="sb-back-link" onClick={() => router.push("/clients")}>
         <ArrowLeft size={15} /> {t("clients.detailBackToList")}
       </button>
 
-      <div className="sb-card" style={{ maxWidth: 480 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 }}>
-          <div className="sb-section-title" style={{ fontSize: 18, margin: 0 }}>
-            {client.nom}
-          </div>
-          {desactive ? (
-            <span className="sb-badge sb-badge-amber">{t("common.badgeDesactive")}</span>
-          ) : (
-            <span className="sb-badge sb-badge-emerald">{t("common.badgeActif")}</span>
-          )}
-        </div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10, marginBottom: 18 }}>
+        <h1 className="sb-h1">{client.nom}</h1>
+        {desactive ? (
+          <span className="sb-badge sb-badge-amber" style={{ fontSize: 13, padding: "7px 12px" }}>{t("common.badgeDesactive")}</span>
+        ) : (
+          <span className="sb-badge sb-badge-emerald" style={{ fontSize: 13, padding: "7px 12px" }}>{t("common.badgeActif")}</span>
+        )}
+      </div>
 
-        <div className="sb-detail-field-grid" style={{ marginTop: 16, marginBottom: 4 }}>
+      <div className="sb-split">
+
+      <div className="sb-card sb-split-col-1">
+        <div className="sb-section-title" style={{ fontSize: 13 }}>{t("clients.historiqueCommandesTitle")}</div>
+        {commandes.length === 0 ? (
+          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("clients.aucuneCommandeClient")}</p>
+        ) : (
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("dashboard.colNumero")}</th>
+                <th>{t("dashboard.colDate")}</th>
+                <th>{t("commandes.colStatut")}</th>
+                <th style={{ textAlign: "right" }}>{t("commandes.colCa")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {commandes.map((c) => (
+                <tr key={c.id} className="sb-row-clickable" onClick={() => router.push(`/commandes/${c.id}`)}>
+                  <td className="sb-mono" data-label={t("dashboard.colNumero")}>{c.numero}</td>
+                  <td data-label={t("dashboard.colDate")}>{new Date(c.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
+                  <td data-label={t("commandes.colStatut")}>
+                    <span className={`sb-badge ${STATUT_BADGE_CLASS[c.statut] || "sb-badge-amber"}`}>
+                      {t(`common.commandeStatut.${c.statut}`) || c.statut}
+                    </span>
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colCa")}>{fmt(c.ca - (c.remise_montant || 0))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <Pagination page={page} totalPages={totalPages} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: totalPages })} />
+      </div>
+
+      <aside className="sb-split-aside">
+      <div className="sb-card" style={{ marginBottom: 16 }}>
+        <div className="sb-section-title" style={{ fontSize: 13 }}>{t("clients.informationsTitle")}</div>
+        <div className="sb-detail-field-grid">
           <div>
             <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-faint)", marginBottom: 4 }}>
               {t("clients.colTelephone")}
@@ -191,25 +262,28 @@ export default function ClientDetailPage() {
             <div style={{ fontSize: 14, fontWeight: 600 }}>{historique.produitFavori || "—"}</div>
           </div>
         </div>
+      </div>
 
-        <div className="sb-detail-actions">
-          <button className="sb-btn sb-btn-primary" onClick={() => router.push(`/clients/${client.id}/modifier`)}>
-            <Pencil size={15} /> {t("clients.modifier")}
+      <div className="sb-detail-actions">
+        <button className="sb-btn sb-btn-primary" onClick={() => router.push(`/clients/${client.id}/modifier`)}>
+          <Pencil size={15} /> {t("clients.modifier")}
+        </button>
+        {desactive ? (
+          <button className="sb-btn sb-btn-ghost" onClick={reactiverClient}>
+            <RotateCcw size={15} /> {t("clients.reactiver")}
           </button>
-          {desactive ? (
-            <button className="sb-btn sb-btn-ghost" onClick={reactiverClient}>
-              <RotateCcw size={15} /> {t("clients.reactiver")}
-            </button>
-          ) : stats.count === 0 ? (
-            <button className="sb-btn sb-btn-ghost" style={{ color: "var(--coral)" }} onClick={supprimerClient}>
-              <Trash2 size={15} /> {t("clients.supprimer")}
-            </button>
-          ) : (
-            <button className="sb-btn sb-btn-ghost" onClick={desactiverClient}>
-              <UserX size={15} /> {t("clients.desactiver")}
-            </button>
-          )}
-        </div>
+        ) : stats.count === 0 ? (
+          <button className="sb-btn sb-btn-ghost sb-detail-actions-destructive" onClick={supprimerClient}>
+            <Trash2 size={15} /> {t("clients.supprimer")}
+          </button>
+        ) : (
+          <button className="sb-btn sb-btn-ghost sb-detail-actions-destructive" onClick={desactiverClient}>
+            <UserX size={15} /> {t("clients.desactiver")}
+          </button>
+        )}
+      </div>
+      </aside>
+
       </div>
     </div>
   );

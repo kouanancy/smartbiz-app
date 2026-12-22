@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, FileSpreadsheet, Plus, Search } from "lucide-react";
+import { FileSpreadsheet, Plus, Search } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase } from "@/lib/format";
@@ -12,8 +12,6 @@ import { exportToExcel, dateFichier } from "@/lib/exportExcel";
 import Pagination from "@/components/Pagination";
 import ClearableInput from "@/components/ClearableInput";
 
-const normalizeTel = (tel) => (tel || "").replace(/\D/g, "");
-
 export default function ClientsPage() {
   const { business } = useAuth();
   const router = useRouter();
@@ -22,16 +20,10 @@ export default function ClientsPage() {
   const [clients, setClients] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(0);
-  const [refreshTick, setRefreshTick] = useState(0);
   const [commandes, setCommandes] = useState([]);
-  const [clientsPourDoublon, setClientsPourDoublon] = useState([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [qDebounced, setQDebounced] = useState("");
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ nom: "", adresse: "", email: "", telephone: "" });
-  const [erreurTel, setErreurTel] = useState(false);
-  const [msg, setMsg] = useState("");
   const [showDesactives, setShowDesactives] = useState(false);
 
   // Recherche tapée au fil de l'eau, requêtée après une courte pause (300 ms)
@@ -66,20 +58,17 @@ export default function ClientsPage() {
   useEffect(() => {
     if (!business?.id) return;
     let active = true;
-    async function loadStatique() {
-      const [commandesRes, clientsRes] = await Promise.all([
-        supabase.from("commandes").select("client_id, ca, remise_montant").eq("business_id", business.id),
-        supabase.from("clients").select("id,nom,telephone").eq("business_id", business.id),
-      ]);
-      if (!active) return;
-      setCommandes(commandesRes.data || []);
-      setClientsPourDoublon(clientsRes.data || []);
-    }
-    loadStatique();
+    supabase
+      .from("commandes")
+      .select("client_id, ca, remise_montant")
+      .eq("business_id", business.id)
+      .then(({ data }) => {
+        if (active) setCommandes(data || []);
+      });
     return () => {
       active = false;
     };
-  }, [business?.id, refreshTick]);
+  }, [business?.id]);
 
   // Page courante des clients, filtrée et recherchée côté serveur.
   useEffect(() => {
@@ -106,7 +95,7 @@ export default function ClientsPage() {
     return () => {
       active = false;
     };
-  }, [business?.id, page, appliquerFiltresClients, refreshTick]);
+  }, [business?.id, page, appliquerFiltresClients]);
 
   const stats = (id) => {
     const own = commandes.filter((c) => c.client_id === id);
@@ -115,48 +104,6 @@ export default function ClientsPage() {
     // articles.
     return { count: own.length, total: own.reduce((s, c) => s + c.ca - (c.remise_montant || 0), 0) };
   };
-
-  // Un même numéro de téléphone ne doit pas être partagé par deux clients de
-  // la boutique. excludeId permet d'ignorer le client lui-même lors d'une
-  // modification.
-  function trouverDoublonTelephone(telephone, excludeId) {
-    const norm = normalizeTel(telephone);
-    if (!norm) return null;
-    return clientsPourDoublon.find((c) => c.id !== excludeId && normalizeTel(c.telephone) === norm) || null;
-  }
-
-  async function submit(e) {
-    e.preventDefault();
-    if (!form.telephone.trim()) {
-      setErreurTel(true);
-      return;
-    }
-    setErreurTel(false);
-    const doublon = trouverDoublonTelephone(form.telephone, null);
-    if (doublon) {
-      setMsg(t("clients.duplicatePhone", { nom: doublon.nom || t("clients.autreClient") }));
-      return;
-    }
-    const { data, error } = await supabase
-      .from("clients")
-      .insert({
-        business_id: business.id,
-        nom: form.nom.trim(),
-        telephone: form.telephone.trim(),
-        adresse: form.adresse.trim() || null,
-        email: form.email.trim() || null,
-      })
-      .select()
-      .single();
-    if (error) {
-      setMsg(t("common.error", { message: error.message }));
-      return;
-    }
-    setRefreshTick((t2) => t2 + 1);
-    setMsg(t("clients.savedSuccess", { nom: data.nom || t("clients.defaultNom") }));
-    setForm({ nom: "", adresse: "", email: "", telephone: "" });
-    setShowForm(false);
-  }
 
   // L'export doit couvrir tous les clients filtrés, pas seulement la page
   // affichée à l'écran — nouvelle requête dédiée, sans pagination.
@@ -191,75 +138,11 @@ export default function ClientsPage() {
           <button className="sb-btn sb-btn-ghost" onClick={exporterExcel}>
             <FileSpreadsheet size={14} /> {t("common.exporterExcel")}
           </button>
-          <button
-            className="sb-btn sb-btn-primary"
-            onClick={() => {
-              setShowForm((s) => !s);
-              setMsg("");
-            }}
-          >
+          <button className="sb-btn sb-btn-primary" onClick={() => router.push("/clients/nouveau")}>
             <Plus size={14} /> {t("clients.newClient")}
           </button>
         </div>
       </div>
-
-      {msg && (
-        <div className="sb-badge sb-badge-emerald" style={{ marginBottom: 12, fontSize: 12.5, padding: "6px 10px" }}>
-          {msg}
-        </div>
-      )}
-
-      {showForm && (
-        <form onSubmit={submit} className="sb-card sb-form-grid" style={{ marginBottom: 18, maxWidth: 640 }}>
-          <div className="sb-field" style={{ gridColumn: "1 / 3" }}>
-            <label>{t("clients.nomLabel")}</label>
-            <ClearableInput
-              placeholder={t("clients.nomPlaceholder")}
-              value={form.nom}
-              onChange={(e) => setForm({ ...form, nom: e.target.value })}
-              clearLabel={t("common.clearField")}
-            />
-          </div>
-          <div className="sb-field" style={{ gridColumn: "1 / 3" }}>
-            <label>{t("clients.adresseLabel")}</label>
-            <input
-              className="sb-input"
-              placeholder={t("clients.adressePlaceholder")}
-              value={form.adresse}
-              onChange={(e) => setForm({ ...form, adresse: e.target.value })}
-            />
-          </div>
-          <div className="sb-field">
-            <label>{t("clients.emailLabel")}</label>
-            <input
-              className="sb-input"
-              placeholder={t("clients.emailPlaceholder")}
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-            />
-          </div>
-          <div className="sb-field">
-            <label>{t("clients.telephoneLabel")}</label>
-            <input
-              className="sb-input"
-              placeholder={t("clients.telephonePlaceholder")}
-              value={form.telephone}
-              onChange={(e) => {
-                setForm({ ...form, telephone: e.target.value });
-                if (erreurTel) setErreurTel(false);
-              }}
-              style={erreurTel ? { borderColor: "var(--coral)" } : undefined}
-            />
-            <p style={{ fontSize: 11, color: erreurTel ? "var(--coral)" : "var(--muted)", margin: "5px 2px 0" }}>
-              {erreurTel ? t("clients.telephoneRequiredError") : t("clients.telephoneHint")}
-            </p>
-          </div>
-          <button className="sb-btn sb-btn-emerald" type="submit" style={{ gridColumn: "1 / 3", justifyContent: "center" }}>
-            <CheckCircle2 size={14} /> {t("clients.saveClient")}
-          </button>
-        </form>
-      )}
 
       <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 14 }}>
         <ClearableInput
@@ -284,8 +167,10 @@ export default function ClientsPage() {
       </div>
 
       <div className="sb-card">
-        <div className="sb-table-scroll">
-          <table className="sb-table">
+        {clients.length === 0 ? (
+          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("clients.aucunClient")}</p>
+        ) : (
+          <table className="sb-table sb-table-cards">
             <thead>
               <tr>
                 <th>{t("clients.colNom")}</th>
@@ -303,13 +188,13 @@ export default function ClientsPage() {
                 const desactive = c.actif === false;
                 return (
                   <tr key={c.id} className="sb-row-clickable" onClick={() => router.push(`/clients/${c.id}`)}>
-                    <td className="sb-nom-tronque">{c.nom}</td>
-                    <td className="sb-mono" style={{ color: "var(--muted)" }}>{c.telephone}</td>
-                    <td className="sb-nom-tronque" style={{ color: "var(--muted)" }}>{c.adresse || "—"}</td>
-                    <td className="sb-nom-tronque" style={{ color: "var(--muted)" }}>{c.email || "—"}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{s.count}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(s.total)}</td>
-                    <td>
+                    <td className="sb-nom-tronque" data-label={t("clients.colNom")}>{c.nom}</td>
+                    <td className="sb-mono" style={{ color: "var(--muted)" }} data-label={t("clients.colTelephone")}>{c.telephone}</td>
+                    <td className="sb-nom-tronque" style={{ color: "var(--muted)" }} data-label={t("clients.colAdresse")}>{c.adresse || "—"}</td>
+                    <td className="sb-nom-tronque" style={{ color: "var(--muted)" }} data-label={t("clients.colEmail")}>{c.email || "—"}</td>
+                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("clients.colCommandes")}>{s.count}</td>
+                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("clients.colTotalAchats")}>{fmt(s.total)}</td>
+                    <td data-label={t("clients.colStatut")}>
                       {desactive ? (
                         <span className="sb-badge sb-badge-amber">{t("common.badgeDesactive")}</span>
                       ) : (
@@ -321,7 +206,7 @@ export default function ClientsPage() {
               })}
             </tbody>
           </table>
-        </div>
+        )}
         <Pagination page={page} totalPages={totalPages} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: totalPages })} />
       </div>
     </div>

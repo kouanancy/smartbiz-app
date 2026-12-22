@@ -5245,6 +5245,63 @@ ni dans le futur. Tout reste atomique, verrouillé par boutique,
 protégé contre le double clic par une clé d'idempotence, et plafonné au
 reste dû.
 
+## Présentation cohérente : informations à gauche, actions regroupées à droite
+
+Passe de cohérence de l'interface, livrée en trois temps (commandes
+clients/clients/Nouvelle commande ; stock/articles/achats/réceptions/
+inventaire/Caisse/Trésorerie ; tableau de bord/catalogue/paramètres/
+administration/abonnement/aide), sans aucun changement de logique
+métier, de stock, de coûts, de caisse ni de documents imprimés — pas de
+migration. Règle appliquée à chaque écran repris : sur une page de
+détail, la colonne de gauche ne porte que des informations et des
+historiques de consultation (aucun bouton), la colonne de droite reste
+fixe pendant le défilement et regroupe le récapitulatif puis toutes les
+actions ; un bouton non applicable au statut est masqué, jamais
+seulement grisé ; l'action destructrice (Annuler) reste séparée et
+discrète, en bas. Sur téléphone, tout repasse en une seule colonne,
+actions après le récapitulatif. Repris de la mise en page en deux
+colonnes déjà en place (commande fournisseur, réception — voir plus
+loin dans ce document) plutôt qu'une nouvelle construite à côté.
+
+**Détail d'une commande client** : les boutons « Ajouter un acompte »,
+« Solder la commande », « Ajouter/modifier une remise » et « Ajouter/
+modifier un commentaire », auparavant posés sur leurs cartes
+respectives, rejoignent désormais le bloc d'actions à droite, sous le
+récapitulatif — les cartes Acomptes/Retours ne sont plus que des listes
+de consultation. « Imprimer / PDF » devient deux actions visibles
+séparément, « Confirmation » et « Envoyer sur WhatsApp » (toutes deux
+ouvrent le même aperçu existant, rien de nouveau en dessous).
+
+**Liste des commandes** : une recherche par nom de client s'ajoute au
+filtre de statut, désormais un menu déroulant (même composant que
+Articles) plutôt qu'une pastille parmi d'autres — jamais confondu avec
+le filtre boutique en ligne. Le chiffre d'affaires affiché (écran et
+export Excel) est désormais net de la remise, comme partout ailleurs où
+ce total est agrégé.
+
+**Clients** : le formulaire « Nouveau client », auparavant affiché en
+ligne sur la liste, devient sa propre page (`/clients/nouveau`), même
+validation (téléphone obligatoire, doublon refusé). La fiche d'un
+client affiche maintenant l'historique réel de ses commandes (numéro,
+date, statut, montant net), paginé à 10, à gauche ; les informations et
+les statistiques (total acheté, dernier achat, produit favori) rejoignent
+le récapitulatif à droite avec les actions (Modifier, Désactiver ou
+Supprimer, Réactiver).
+
+**Nouvelle commande** : déjà construite en deux colonnes avec des
+sections titrées (une évolution d'une session précédente) — seules les
+deux listes d'articles (ajoutés, offerts) passent en cartes empilées sur
+téléphone comme le reste de l'application, sans autre changement.
+
+**Tableaux sans défilement horizontal** : nouvelle classe CSS partagée
+`sb-table-cards` — un tableau construit avec peut toujours défiler sur
+un ordinateur si la fenêtre est vraiment trop étroite (aucune colonne
+n'est jamais coupée), mais se transforme en cartes empilées (une par
+ligne, libellé : valeur) en dessous de 680px plutôt que de forcer un
+défilement latéral sur téléphone. Appliquée pour l'instant aux tableaux
+des écrans ci-dessus ; les autres écrans la reprendront au fur et à
+mesure des prochaines étapes de cette passe de cohérence.
+
 ## Logo Doka (marque de la plateforme)
 
 Différent du logo de boutique (personnalisable par chaque commerçant dans
