@@ -79,7 +79,7 @@ export default function NouvelleReceptionPage() {
           .map((l) => ({ ...l, restant: l.quantite_commandee - l.quantite_recue }))
           .filter((l) => l.restant > 0);
         if (aReceptionner.length > 0) {
-          await supabase.from("reception_lignes").insert(
+          const { data: lignesInserees } = await supabase.from("reception_lignes").insert(
             aReceptionner.map((l) => ({
               reception_id: reception.id,
               commande_fournisseur_ligne_id: l.id,
@@ -91,7 +91,25 @@ export default function NouvelleReceptionPage() {
               quantite: l.restant,
               cout_unitaire: l.cout_unitaire_prevu,
             }))
-          );
+          ).select();
+
+          // Frais annexes restants à répartir (total des frais de la
+          // commande - déjà réparti par une réception précédente, voir
+          // commande_fournisseur_frais_restant() dans supabase-commande-
+          // fournisseur-frais-migration.sql) : pré-rempli ici, ajustable
+          // avant validation, avec la même répartition que d'habitude
+          // (groupée au prorata à partir de deux lignes, sinon reportée
+          // sur l'unique ligne).
+          const { data: restant } = await supabase.rpc("commande_fournisseur_frais_restant", {
+            p_commande_fournisseur_id: commandeFournisseur.id,
+          });
+          if (restant > 0) {
+            if ((lignesInserees || []).length >= 2) {
+              await supabase.from("receptions").update({ frais_groupes: true, frais_total: restant }).eq("id", reception.id);
+            } else if ((lignesInserees || []).length === 1) {
+              await supabase.from("reception_lignes").update({ frais_annexes: restant }).eq("id", lignesInserees[0].id);
+            }
+          }
         }
       }
 
