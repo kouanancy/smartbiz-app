@@ -85,7 +85,7 @@ export default function FournisseurDetailPage() {
   }
 
   return (
-    <div className="sb-page-detail">
+    <div className="sb-page-wide">
       <button className="sb-back-link" onClick={() => router.push("/achats/fournisseurs")}>
         <ArrowLeft size={15} /> {t("fournisseurs.backToList")}
       </button>
@@ -102,7 +102,9 @@ export default function FournisseurDetailPage() {
         )}
       </div>
 
-      <div className="sb-card" style={{ marginTop: 14, marginBottom: 16, maxWidth: 420 }}>
+      <div className="sb-split">
+      <div className="sb-card sb-split-col-1" style={{ marginTop: 14, marginBottom: 16 }}>
+        <div className="sb-section-title" style={{ fontSize: 13 }}>{t("fournisseurs.informationsTitle")}</div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
           <span style={{ color: "var(--muted)" }}>{t("fournisseurs.colTelephone")}</span>
           <span>{fournisseur.telephone || "—"}</span>
@@ -112,8 +114,9 @@ export default function FournisseurDetailPage() {
         )}
       </div>
 
-      <div className="sb-detail-actions" style={{ marginBottom: 20 }}>
-        <button className="sb-btn sb-btn-ghost" onClick={() => router.push(`/achats/fournisseurs/${fournisseur.id}/modifier`)}>
+      <aside className="sb-split-aside">
+      <div className="sb-detail-actions">
+        <button className="sb-btn sb-btn-primary" onClick={() => router.push(`/achats/fournisseurs/${fournisseur.id}/modifier`)}>
           <Pencil size={15} /> {t("fournisseurs.modifier")}
         </button>
         {fournisseur.actif === false ? (
@@ -121,74 +124,78 @@ export default function FournisseurDetailPage() {
             <RotateCcw size={15} /> {t("fournisseurs.reactiver")}
           </button>
         ) : (
-          <button className="sb-btn sb-btn-ghost" style={{ color: "var(--coral)" }} onClick={desactiver}>
+          <button className="sb-btn sb-btn-ghost sb-detail-actions-destructive" onClick={desactiver}>
             <UserX size={15} /> {t("fournisseurs.desactiver")}
           </button>
         )}
       </div>
+      </aside>
 
-      <div className="sb-card" style={{ marginBottom: 16 }}>
+      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
         <div className="sb-section-title">{t("fournisseurs.historiqueCommandesTitle")}</div>
         {commandes.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("fournisseurs.aucuneCommande")}</p>
         ) : (
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("dashboard.colNumero")}</th>
-                  <th>{t("dashboard.colDate")}</th>
-                  <th>{t("commandesFournisseurs.colStatut")}</th>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("dashboard.colNumero")}</th>
+                <th>{t("dashboard.colDate")}</th>
+                <th>{t("commandesFournisseurs.colStatut")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {commandes.map((c) => (
+                <tr key={c.id} className="sb-row-clickable" onClick={() => router.push(`/achats/commandes/${c.id}`)}>
+                  <td className="sb-mono" data-label={t("dashboard.colNumero")}>{c.numero}</td>
+                  <td data-label={t("dashboard.colDate")}>{new Date(c.date_commande).toLocaleDateString(dateLocale(business?.langue))}</td>
+                  <td data-label={t("commandesFournisseurs.colStatut")}>
+                    <span className={`sb-badge ${STATUT_BADGE_CLASS[c.statut]}`}>{t(`commandesFournisseurs.statut.${c.statut}`)}</span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {commandes.map((c) => (
-                  <tr key={c.id} className="sb-row-clickable" onClick={() => router.push(`/achats/commandes/${c.id}`)}>
-                    <td className="sb-mono">{c.numero}</td>
-                    <td>{new Date(c.date_commande).toLocaleDateString(dateLocale(business?.langue))}</td>
-                    <td>
-                      <span className={`sb-badge ${STATUT_BADGE_CLASS[c.statut]}`}>{t(`commandesFournisseurs.statut.${c.statut}`)}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
 
-      <div className="sb-card">
+      <div className="sb-card sb-split-col-1">
         <div className="sb-section-title">{t("fournisseurs.historiquePaiementsTitle")}</div>
         {paiements.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("fournisseurs.aucunPaiement")}</p>
         ) : (
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("dashboard.colDate")}</th>
-                  <th>{t("commandesFournisseurs.colCommande")}</th>
-                  <th style={{ textAlign: "right" }}>{t("commandesFournisseurs.colMontant")}</th>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("dashboard.colDate")}</th>
+                <th>{t("commandesFournisseurs.colCommande")}</th>
+                <th>{t("commandesFournisseurs.colMouvement")}</th>
+                <th style={{ textAlign: "right" }}>{t("commandesFournisseurs.colMontant")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paiements.map((p) => (
+                <tr key={p.id}>
+                  <td data-label={t("dashboard.colDate")}>{new Date(p.date_paiement).toLocaleDateString(dateLocale(business?.langue))}</td>
+                  <td data-label={t("commandesFournisseurs.colCommande")}>
+                    <Link href={`/achats/commandes/${p.commande_fournisseur_id}`} style={{ textDecoration: "underline" }}>
+                      {p.commandes_fournisseurs?.numero}
+                    </Link>
+                  </td>
+                  <td data-label={t("commandesFournisseurs.colMouvement")}>
+                    <span className={`sb-badge ${p.sens === "entree" ? "sb-badge-emerald" : "sb-badge-muted"}`}>
+                      {t(p.sens === "entree" ? "commandesFournisseurs.sensRemboursement" : "commandesFournisseurs.sensPaiement")}
+                    </span>
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right", color: p.sens === "entree" ? "var(--emerald)" : undefined }} data-label={t("commandesFournisseurs.colMontant")}>
+                    {fmt(p.montant)}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {paiements.map((p) => (
-                  <tr key={p.id}>
-                    <td>{new Date(p.date_paiement).toLocaleDateString(dateLocale(business?.langue))}</td>
-                    <td>
-                      <Link href={`/achats/commandes/${p.commande_fournisseur_id}`} style={{ textDecoration: "underline" }}>
-                        {p.commandes_fournisseurs?.numero}
-                      </Link>
-                    </td>
-                    <td className="sb-mono" style={{ textAlign: "right", color: p.sens === "entree" ? "var(--emerald)" : undefined }}>
-                      {p.sens === "entree" ? "+" : "-"}{fmt(p.montant)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         )}
+      </div>
       </div>
     </div>
   );

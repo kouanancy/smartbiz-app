@@ -439,144 +439,140 @@ export default function ArticlesPage() {
       </div>
 
       <div className="sb-card" style={{ marginBottom: 20 }}>
-        <div className="sb-table-scroll">
-          <table className="sb-table">
-            <thead>
-              <tr>
-                <th style={{ width: 48 }}></th>
-                <th>{t("articles.colCode")}</th>
-                <th>{t("articles.colArticle")}</th>
-                <th>{t("articles.colCategorie")}</th>
-                <th style={{ textAlign: "right" }}>{t("articles.colCoutRevient")}</th>
-                <th style={{ textAlign: "right" }}>{t("articles.colVente")}</th>
-                <th style={{ textAlign: "right" }}>{t("articles.colMargeReelle")}</th>
-                <th style={{ textAlign: "right" }}>{t("articles.colStock")}</th>
-                <th style={{ textAlign: "right" }}>{t("articles.colStockTheorique")}</th>
-                <th></th>
-                <th>{t("articles.colStatut")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {articles.map((a) => {
-                const prixVenteDefini = a.prix_vente != null;
-                const margeReelle = prixVenteDefini ? a.prix_vente - a.prix_achat - (a.frais_annexes || 0) : null;
-                const theorique = stockTheorique(a);
-                return (
-                  <tr key={a.id} className="sb-row-clickable" onClick={() => router.push(`/articles/${a.id}`)}>
-                    <td>
-                      {a.image_url ? (
-                        <div className="sb-thumb-upload">
-                          <img src={a.image_url} alt="" />
-                        </div>
-                      ) : null}
-                    </td>
-                    <td className="sb-mono" style={{ color: "var(--muted)" }}>{a.code}</td>
-                    <td className="sb-nom-tronque" title={a.nom}>{tronquerMilieuNom(a.nom)}</td>
-                    <td className="sb-nom-tronque" style={{ color: "var(--muted)" }}>{categorieName(a.categorie_id)}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(a.prix_achat + (a.frais_annexes || 0))}</td>
-                    <td style={{ textAlign: "right" }}>
-                      {prixVenteDefini ? (
-                        <span className="sb-mono">{fmt(a.prix_vente)}</span>
-                      ) : (
-                        <span className="sb-badge sb-badge-amber">{t("articles.badgePrixVenteADefinir")}</span>
-                      )}
-                    </td>
-                    <td className="sb-mono" style={{ textAlign: "right", color: !prixVenteDefini ? undefined : margeReelle >= 0 ? "var(--emerald)" : "var(--coral)" }}>
-                      {prixVenteDefini ? fmt(margeReelle) : "—"}
-                    </td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>
-                      {a.stock} {uniteLabel(a.unite)}
-                    </td>
-                    <td style={{ textAlign: "right" }}>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
-                        <span className="sb-mono">
-                          {theorique} {uniteLabel(a.unite)}
-                        </span>
-                        {/* Comme dans Nouvelle commande : un stock théorique ≤ 0
-                            ne signifie "totalement commandé" que s'il y a
-                            réellement des commandes en attente derrière — sinon
-                            c'est juste un stock réel à 0 (déjà signalé par le
-                            badge "Rupture" de la colonne suivante). */}
-                        {theorique <= 0 && (enAttenteParArticle[a.id] || 0) > 0 && (
-                          <span className="sb-badge sb-badge-coral">{t("common.badgeTotalementCommande")}</span>
-                        )}
+        <table className="sb-table sb-table-cards">
+          <thead>
+            <tr>
+              <th style={{ width: 48 }}></th>
+              <th>{t("articles.colCode")}</th>
+              <th>{t("articles.colArticle")}</th>
+              <th>{t("articles.colCategorie")}</th>
+              <th style={{ textAlign: "right" }}>{t("articles.colCoutRevient")}</th>
+              <th style={{ textAlign: "right" }}>{t("articles.colVente")}</th>
+              <th style={{ textAlign: "right" }}>{t("articles.colMargeReelle")}</th>
+              <th style={{ textAlign: "right" }}>{t("articles.colStock")}</th>
+              <th style={{ textAlign: "right" }}>{t("articles.colStockTheorique")}</th>
+              <th>{t("articles.colEtatStock")}</th>
+              <th>{t("articles.colStatut")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {articles.map((a) => {
+              const prixVenteDefini = a.prix_vente != null;
+              const margeReelle = prixVenteDefini ? a.prix_vente - a.prix_achat - (a.frais_annexes || 0) : null;
+              const theorique = stockTheorique(a);
+              return (
+                <tr key={a.id} className="sb-row-clickable" onClick={() => router.push(`/articles/${a.id}`)}>
+                  <td data-label="">
+                    {a.image_url ? (
+                      <div className="sb-thumb-upload">
+                        <img src={a.image_url} alt="" />
                       </div>
-                    </td>
-                    <td>
-                      {a.stock === 0 ? (
-                        <span className="sb-badge sb-badge-coral">{t("common.badgeRupture")}</span>
-                      ) : a.stock <= a.seuil ? (
-                        <span className="sb-badge sb-badge-amber">{t("common.badgeFaible")}</span>
-                      ) : (
-                        <span className="sb-badge sb-badge-emerald">{t("common.badgeOk")}</span>
+                    ) : null}
+                  </td>
+                  <td className="sb-mono" style={{ color: "var(--muted)" }} data-label={t("articles.colCode")}>{a.code}</td>
+                  <td className="sb-nom-tronque" title={a.nom} data-label={t("articles.colArticle")}>{tronquerMilieuNom(a.nom)}</td>
+                  <td className="sb-nom-tronque" style={{ color: "var(--muted)" }} data-label={t("articles.colCategorie")}>{categorieName(a.categorie_id)}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("articles.colCoutRevient")}>{fmt(a.prix_achat + (a.frais_annexes || 0))}</td>
+                  <td style={{ textAlign: "right" }} data-label={t("articles.colVente")}>
+                    {prixVenteDefini ? (
+                      <span className="sb-mono">{fmt(a.prix_vente)}</span>
+                    ) : (
+                      <span className="sb-badge sb-badge-amber">{t("articles.badgePrixVenteADefinir")}</span>
+                    )}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right", color: !prixVenteDefini ? undefined : margeReelle >= 0 ? "var(--emerald)" : "var(--coral)" }} data-label={t("articles.colMargeReelle")}>
+                    {prixVenteDefini ? fmt(margeReelle) : "—"}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("articles.colStock")}>
+                    {a.stock} {uniteLabel(a.unite)}
+                  </td>
+                  <td style={{ textAlign: "right" }} data-label={t("articles.colStockTheorique")}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
+                      <span className="sb-mono">
+                        {theorique} {uniteLabel(a.unite)}
+                      </span>
+                      {/* Comme dans Nouvelle commande : un stock théorique ≤ 0
+                          ne signifie "totalement commandé" que s'il y a
+                          réellement des commandes en attente derrière — sinon
+                          c'est juste un stock réel à 0 (déjà signalé par le
+                          badge "Rupture" de la colonne suivante). */}
+                      {theorique <= 0 && (enAttenteParArticle[a.id] || 0) > 0 && (
+                        <span className="sb-badge sb-badge-coral">{t("common.badgeTotalementCommande")}</span>
                       )}
-                    </td>
-                    <td>
-                      {a.actif === false ? (
-                        <span className="sb-badge sb-badge-amber">{t("common.badgeDesactive")}</span>
-                      ) : (
-                        <span className="sb-badge sb-badge-emerald">{t("common.badgeActif")}</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </td>
+                  <td data-label={t("articles.colEtatStock")}>
+                    {a.stock === 0 ? (
+                      <span className="sb-badge sb-badge-coral">{t("common.badgeRupture")}</span>
+                    ) : a.stock <= a.seuil ? (
+                      <span className="sb-badge sb-badge-amber">{t("common.badgeFaible")}</span>
+                    ) : (
+                      <span className="sb-badge sb-badge-emerald">{t("common.badgeOk")}</span>
+                    )}
+                  </td>
+                  <td data-label={t("articles.colStatut")}>
+                    {a.actif === false ? (
+                      <span className="sb-badge sb-badge-amber">{t("common.badgeDesactive")}</span>
+                    ) : (
+                      <span className="sb-badge sb-badge-emerald">{t("common.badgeActif")}</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
         <Pagination page={page} totalPages={totalPages} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: totalPages })} />
       </div>
 
       <div className="sb-card">
         <div className="sb-section-title">{t("articles.margeReelleTitle")}</div>
         <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 12px" }}>{t("articles.margeReelleSub")}</p>
-        <div className="sb-table-scroll">
-          <table className="sb-table">
-            <thead>
-              <tr>
-                <th>{t("articles.colArticle")}</th>
-                <th style={{ textAlign: "right" }}>{t("articles.colCoutReel")}</th>
-                <th style={{ textAlign: "right" }}>{t("articles.colMargeUnitaire")}</th>
-                <th style={{ textAlign: "right" }}>{t("articles.colStock")}</th>
-                <th style={{ textAlign: "right" }}>{t("articles.colMargeTotale")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {articles.map((a) => {
-                const prixVenteDefini = a.prix_vente != null;
-                const coutReel = a.prix_achat + (a.frais_annexes || 0);
-                const margeUnitaire = prixVenteDefini ? a.prix_vente - coutReel : null;
-                const margeTotale = prixVenteDefini ? margeUnitaire * a.stock : null;
-                return (
-                  <tr key={a.id}>
-                    <td className="sb-nom-tronque" title={a.nom}>{tronquerMilieuNom(a.nom)}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(coutReel)}</td>
-                    <td className="sb-mono" style={{ textAlign: "right", color: !prixVenteDefini ? undefined : margeUnitaire >= 0 ? "var(--emerald)" : "var(--coral)" }}>
-                      {prixVenteDefini ? fmt(margeUnitaire) : "—"}
-                    </td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>
-                      {a.stock} {uniteLabel(a.unite)}
-                    </td>
-                    <td className="sb-mono" style={{ textAlign: "right", fontWeight: 600 }}>
-                      {prixVenteDefini ? fmt(margeTotale) : "—"}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td style={{ fontWeight: 600, borderTop: "1px solid var(--line)" }}>{t("articles.total")}</td>
-                <td style={{ borderTop: "1px solid var(--line)" }}></td>
-                <td style={{ borderTop: "1px solid var(--line)" }}></td>
-                <td style={{ borderTop: "1px solid var(--line)" }}></td>
-                <td className="sb-mono" style={{ textAlign: "right", fontWeight: 700, borderTop: "1px solid var(--line)", color: "var(--accent-text)" }}>
-                  {fmt(margeTotaleFiltre)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+        <table className="sb-table sb-table-cards">
+          <thead>
+            <tr>
+              <th>{t("articles.colArticle")}</th>
+              <th style={{ textAlign: "right" }}>{t("articles.colCoutReel")}</th>
+              <th style={{ textAlign: "right" }}>{t("articles.colMargeUnitaire")}</th>
+              <th style={{ textAlign: "right" }}>{t("articles.colStock")}</th>
+              <th style={{ textAlign: "right" }}>{t("articles.colMargeTotale")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {articles.map((a) => {
+              const prixVenteDefini = a.prix_vente != null;
+              const coutReel = a.prix_achat + (a.frais_annexes || 0);
+              const margeUnitaire = prixVenteDefini ? a.prix_vente - coutReel : null;
+              const margeTotale = prixVenteDefini ? margeUnitaire * a.stock : null;
+              return (
+                <tr key={a.id}>
+                  <td className="sb-nom-tronque" title={a.nom} data-label={t("articles.colArticle")}>{tronquerMilieuNom(a.nom)}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("articles.colCoutReel")}>{fmt(coutReel)}</td>
+                  <td className="sb-mono" style={{ textAlign: "right", color: !prixVenteDefini ? undefined : margeUnitaire >= 0 ? "var(--emerald)" : "var(--coral)" }} data-label={t("articles.colMargeUnitaire")}>
+                    {prixVenteDefini ? fmt(margeUnitaire) : "—"}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("articles.colStock")}>
+                    {a.stock} {uniteLabel(a.unite)}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right", fontWeight: 600 }} data-label={t("articles.colMargeTotale")}>
+                    {prixVenteDefini ? fmt(margeTotale) : "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td style={{ fontWeight: 600, borderTop: "1px solid var(--line)" }} data-label="">{t("articles.total")}</td>
+              <td style={{ borderTop: "1px solid var(--line)" }} data-label=""></td>
+              <td style={{ borderTop: "1px solid var(--line)" }} data-label=""></td>
+              <td style={{ borderTop: "1px solid var(--line)" }} data-label=""></td>
+              <td className="sb-mono" style={{ textAlign: "right", fontWeight: 700, borderTop: "1px solid var(--line)", color: "var(--accent-text)" }} data-label={t("articles.total")}>
+                {fmt(margeTotaleFiltre)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
 
       {reappros.length > 0 && (
@@ -584,34 +580,32 @@ export default function ArticlesPage() {
           <div className="sb-section-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <RefreshCw size={15} color="var(--accent-text)" /> {t("articles.historiqueReappro")}
           </div>
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("dashboard.colDate")}</th>
-                  <th>{t("articles.colArticle")}</th>
-                  <th style={{ textAlign: "right" }}>{t("articles.colQuantiteAjoutee")}</th>
-                  <th style={{ textAlign: "right" }}>{t("articles.colCoutLot")}</th>
-                  <th style={{ textAlign: "right" }}>{t("articles.colCoutMoyenObtenu")}</th>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("dashboard.colDate")}</th>
+                <th>{t("articles.colArticle")}</th>
+                <th style={{ textAlign: "right" }}>{t("articles.colQuantiteAjoutee")}</th>
+                <th style={{ textAlign: "right" }}>{t("articles.colCoutLot")}</th>
+                <th style={{ textAlign: "right" }}>{t("articles.colCoutMoyenObtenu")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {reappros.map((r) => (
+                <tr key={r.id}>
+                  <td data-label={t("dashboard.colDate")}>{new Date(r.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
+                  <td className="sb-nom-tronque" title={r.articles?.nom ?? ""} data-label={t("articles.colArticle")}>
+                    {r.articles?.nom ? tronquerMilieuNom(r.articles.nom) : "—"}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("articles.colQuantiteAjoutee")}>
+                    +{r.quantite} {uniteLabel(r.articles?.unite)}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("articles.colCoutLot")}>{fmt(r.prix_achat + (r.frais_annexes || 0))}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("articles.colCoutMoyenObtenu")}>{r.prix_achat_moyen != null ? fmt(r.prix_achat_moyen + (r.frais_annexes_moyen || 0)) : "—"}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {reappros.map((r) => (
-                  <tr key={r.id}>
-                    <td>{new Date(r.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
-                    <td className="sb-nom-tronque" title={r.articles?.nom ?? ""}>
-                      {r.articles?.nom ? tronquerMilieuNom(r.articles.nom) : "—"}
-                    </td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>
-                      +{r.quantite} {uniteLabel(r.articles?.unite)}
-                    </td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(r.prix_achat + (r.frais_annexes || 0))}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{r.prix_achat_moyen != null ? fmt(r.prix_achat_moyen + (r.frais_annexes_moyen || 0)) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

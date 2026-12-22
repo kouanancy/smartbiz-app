@@ -63,9 +63,11 @@ export default function PaiementCommandeFournisseurPage() {
       ]);
       if (!active) return;
       setCommande(commandeRes.data || null);
-      setResteDu(Math.max(0, totalCommande(lignesRes.data || [], fraisRes.data || []) - payeNet(paiementsRes.data || [])));
+      const reste = Math.max(0, totalCommande(lignesRes.data || [], fraisRes.data || []) - payeNet(paiementsRes.data || []));
+      setResteDu(reste);
       setReglages(reglagesRes.data || null);
       setCaisseSoldes(caisseRes.data || { fonds_roulement: 0, marge_disponible: 0 });
+      setMontant((m) => (m === "" ? String(reste || "") : m));
     }
     load();
     return () => {
@@ -131,7 +133,7 @@ export default function PaiementCommandeFournisseurPage() {
 
   return (
     <div className="sb-page-form">
-      <FormPageHeader title={t("commandesFournisseurs.enregistrerPaiement")} subtitle={commande.numero} backLabel={t("commandesFournisseurs.backToCommande")} onBack={revenir} />
+      <FormPageHeader title={t("commandesFournisseurs.effectuerPaiement")} subtitle={commande.numero} backLabel={t("commandesFournisseurs.backToCommande")} onBack={revenir} />
 
       <div className="sb-card" style={{ maxWidth: 460 }}>
         <div className="sb-form-grid" style={{ marginBottom: 14 }}>

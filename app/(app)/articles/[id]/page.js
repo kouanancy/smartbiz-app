@@ -161,20 +161,22 @@ export default function ArticleDetailPage() {
   const desactive = article.actif === false;
 
   return (
-    <div className="sb-page-detail">
+    <div className="sb-page-wide">
       <button className="sb-back-link" onClick={() => router.push("/articles")}>
         <ArrowLeft size={15} /> {t("articles.detailBackToList")}
       </button>
 
-      <div className="sb-card" style={{ maxWidth: 480 }}>
+      <div className="sb-split">
+      <div className="sb-card sb-split-col-1" style={{ marginTop: 14 }}>
         {article.image_url ? (
-          <div style={{ width: "100%", aspectRatio: "1", borderRadius: 12, overflow: "hidden", marginBottom: 14, background: "var(--paper)" }}>
+          <div style={{ width: "100%", maxWidth: 220, aspectRatio: "1", borderRadius: 12, overflow: "hidden", marginBottom: 14, background: "var(--paper)" }}>
             <img src={article.image_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           </div>
         ) : (
           <div
             style={{
               width: "100%",
+              maxWidth: 220,
               aspectRatio: "1",
               borderRadius: 12,
               marginBottom: 14,
@@ -231,35 +233,37 @@ export default function ArticleDetailPage() {
         ) : (
           <span className="sb-badge sb-badge-emerald" style={{ marginLeft: 6 }}>{t("common.badgeOk")}</span>
         )}
-
-        <div className="sb-detail-actions">
-          <button
-            className="sb-btn sb-btn-ghost"
-            onClick={() => router.push(moduleAchatsActif ? `/achats/nouvelle?article=${article.id}` : `/articles/${article.id}/reapprovisionner`)}
-          >
-            <RefreshCw size={15} /> {t("articles.reappro")}
-          </button>
-          <button className="sb-btn sb-btn-primary" onClick={() => router.push(`/articles/${article.id}/modifier`)}>
-            <Pencil size={15} /> {t("articles.modifier")}
-          </button>
-          {desactive ? (
-            <button className="sb-btn sb-btn-ghost" onClick={reactiverArticle}>
-              <RotateCcw size={15} /> {t("articles.reactiver")}
-            </button>
-          ) : dejaUtilise ? (
-            <button className="sb-btn sb-btn-ghost" onClick={() => setConfirmDesactiverOpen(true)}>
-              <PackageX size={15} /> {t("articles.desactiver")}
-            </button>
-          ) : (
-            <button className="sb-btn sb-btn-ghost" style={{ color: "var(--coral)" }} onClick={supprimerArticle}>
-              <Trash2 size={15} /> {t("articles.supprimer")}
-            </button>
-          )}
-        </div>
       </div>
 
+      <aside className="sb-split-aside">
+      <div className="sb-detail-actions">
+        <button className="sb-btn sb-btn-primary" onClick={() => router.push(`/articles/${article.id}/modifier`)}>
+          <Pencil size={15} /> {t("articles.modifier")}
+        </button>
+        <button
+          className="sb-btn sb-btn-ghost"
+          onClick={() => router.push(moduleAchatsActif ? `/achats/nouvelle?article=${article.id}` : `/articles/${article.id}/reapprovisionner`)}
+        >
+          <RefreshCw size={15} /> {t("articles.reappro")}
+        </button>
+        {desactive ? (
+          <button className="sb-btn sb-btn-ghost" onClick={reactiverArticle}>
+            <RotateCcw size={15} /> {t("articles.reactiver")}
+          </button>
+        ) : dejaUtilise ? (
+          <button className="sb-btn sb-btn-ghost sb-detail-actions-destructive" onClick={() => setConfirmDesactiverOpen(true)}>
+            <PackageX size={15} /> {t("articles.desactiver")}
+          </button>
+        ) : (
+          <button className="sb-btn sb-btn-ghost sb-detail-actions-destructive" onClick={supprimerArticle}>
+            <Trash2 size={15} /> {t("articles.supprimer")}
+          </button>
+        )}
+      </div>
+      </aside>
+
       {business?.module_boutique_en_ligne_actif && (
-        <div className="sb-card" style={{ maxWidth: 480, marginTop: 16 }}>
+        <div className="sb-card sb-split-col-1" style={{ marginTop: 16 }}>
           <div className="sb-section-title" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
             <Globe size={14} color="var(--accent-text)" /> {t("articles.boutiqueEnLigneTitle")}
             <span className="sb-badge sb-badge-amber" style={{ fontSize: 10.5, marginLeft: "auto" }}>{t("common.badgeTest")}</span>
@@ -276,6 +280,37 @@ export default function ArticleDetailPage() {
         </div>
       )}
 
+      {reappros.length > 0 && (
+        <div className="sb-card sb-split-col-1" style={{ marginTop: 16 }}>
+          <div className="sb-section-title" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+            <RefreshCw size={14} color="var(--accent-text)" /> {t("articles.historiqueReappro")}
+          </div>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("dashboard.colDate")}</th>
+                <th>{t("articles.colQuantiteAjoutee")}</th>
+                <th>{t("articles.colCoutLot")}</th>
+                <th>{t("articles.colCoutMoyenObtenu")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {reappros.map((r) => (
+                <tr key={r.id}>
+                  <td data-label={t("dashboard.colDate")}>{new Date(r.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
+                  <td className="sb-mono" data-label={t("articles.colQuantiteAjoutee")}>
+                    +{r.quantite} {uniteLabel(article.unite)}
+                  </td>
+                  <td className="sb-mono" data-label={t("articles.colCoutLot")}>{fmt(r.prix_achat + (r.frais_annexes || 0))}</td>
+                  <td className="sb-mono" data-label={t("articles.colCoutMoyenObtenu")}>{r.prix_achat_moyen != null ? fmt(r.prix_achat_moyen + (r.frais_annexes_moyen || 0)) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      </div>
+
       <ConfirmDialog
         open={confirmDesactiverOpen}
         title={t("articles.confirmDesactiverTitle")}
@@ -289,39 +324,6 @@ export default function ArticleDetailPage() {
         onConfirm={desactiverArticle}
         onCancel={() => setConfirmDesactiverOpen(false)}
       />
-
-      {reappros.length > 0 && (
-        <div className="sb-card" style={{ maxWidth: 480, marginTop: 16 }}>
-          <div className="sb-section-title" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-            <RefreshCw size={14} color="var(--accent-text)" /> {t("articles.historiqueReappro")}
-          </div>
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("dashboard.colDate")}</th>
-                  <th>{t("articles.colQuantiteAjoutee")}</th>
-                  <th>{t("articles.colCoutLot")}</th>
-                  <th>{t("articles.colCoutMoyenObtenu")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reappros.map((r) => (
-                  <tr key={r.id}>
-                    <td>{new Date(r.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
-                    <td className="sb-mono">
-                      +{r.quantite} {uniteLabel(article.unite)}
-                    </td>
-                    <td className="sb-mono">{fmt(r.prix_achat + (r.frais_annexes || 0))}</td>
-                    <td className="sb-mono">{r.prix_achat_moyen != null ? fmt(r.prix_achat_moyen + (r.frais_annexes_moyen || 0)) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
     </div>
   );
 }

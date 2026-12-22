@@ -5298,9 +5298,45 @@ téléphone comme le reste de l'application, sans autre changement.
 un ordinateur si la fenêtre est vraiment trop étroite (aucune colonne
 n'est jamais coupée), mais se transforme en cartes empilées (une par
 ligne, libellé : valeur) en dessous de 680px plutôt que de forcer un
-défilement latéral sur téléphone. Appliquée pour l'instant aux tableaux
-des écrans ci-dessus ; les autres écrans la reprendront au fur et à
-mesure des prochaines étapes de cette passe de cohérence.
+défilement latéral sur téléphone — y compris un éventuel pied de
+tableau (ligne de total). Appliquée à la quasi-totalité des tableaux de
+l'application depuis le deuxième temps de cette passe (voir plus bas) ;
+seuls le tableau de bord, le catalogue, les paramètres, l'administration,
+l'abonnement et l'aide (troisième temps) ne l'ont pas encore.
+
+**Deuxième temps : stock, articles, achats, réceptions, inventaire,
+Caisse, Trésorerie.**
+
+**Commande fournisseur** : même principe qu'une commande client —
+articles commandés, frais annexes, historique des paiements (lecture
+seule, plus aucun bouton « Enregistrer un paiement »/« Enregistrer un
+remboursement » sur cette carte) et réceptions liées à gauche ;
+récapitulatif puis actions à droite (Marquer commandée/Réceptionner en
+premier, Effectuer le paiement si un reste est dû, Effectuer un
+remboursement si des paiements ont été faits, Télécharger le PDF, puis
+Supprimer le brouillon/Annuler séparés en bas). L'historique des
+paiements affiche désormais « Paiement » ou « Remboursement » en couleur
+plutôt qu'un signe + ou -, comme partout ailleurs. Les pages « Effectuer
+le paiement » et « Effectuer un remboursement » existaient déjà (issues
+d'une étape précédente) : seuls leurs libellés et leur position
+changent, plus un choix de paiement concerné (facultatif, pré-remplit et
+plafonne le montant) et un plafond explicite sur le remboursement — la
+fonction appelée côté base ne change pas.
+
+**Réception** et **fiche article/fournisseur/inventaire** : même
+principe — informations/historiques à gauche, actions regroupées à
+droite (masquées selon le statut, destructrices séparées en bas) ; les
+fiches article, fournisseur et inventaire, jusque-là à une seule colonne
+étroite, passent dans cette même mise en page à deux colonnes. La fiche
+fournisseur affiche elle aussi « Paiement »/« Remboursement » en couleur
+plutôt qu'un signe.
+
+**Listes** : recherche et filtre de statut en menu déroulant ajoutés là
+où ils manquaient (réceptions, inventaires), complétant ceux déjà
+présents (commandes fournisseurs, fournisseurs, articles) ; les filtres
+de catégorie ou de période, qui ne sont pas des statuts, restent des
+pastilles comme avant. Tous les tableaux de ces écrans passent en cartes
+empilées sur téléphone.
 
 ## Logo Doka (marque de la plateforme)
 
