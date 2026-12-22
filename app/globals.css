@@ -1351,6 +1351,68 @@ select.sb-input option {
   min-width: 560px;
 }
 
+/* Tableau qui ne défile jamais horizontalement sur ordinateur (ses
+   colonnes sont pensées pour tenir à 1280px) et se transforme en
+   cartes empilées sous 680px plutôt que de défiler : l'en-tête
+   disparaît puisque chaque cellule porte déjà son libellé de colonne
+   via data-label (attribut posé côté JSX, jamais déduit en CSS). À
+   utiliser SANS .sb-table-scroll autour (son overflow-x ne sert plus
+   à rien ici) — le composant React doit simplement passer data-label
+   sur chaque <td>, vide ("") pour une cellule déjà assez explicite par
+   elle-même (ex. une miniature), qui disparaît alors proprement au
+   lieu d'afficher un libellé devant rien. */
+.sb-table-cards {
+  width: 100%;
+}
+@media (max-width: 680px) {
+  .sb-table-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .sb-table-cards,
+  .sb-table-cards tbody,
+  .sb-table-cards tr,
+  .sb-table-cards td {
+    display: block;
+    width: 100%;
+  }
+  .sb-table-cards tr {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 4px 12px;
+    margin-bottom: 10px;
+  }
+  .sb-table-cards tr:last-child {
+    margin-bottom: 0;
+  }
+  .sb-table-cards td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    text-align: right !important;
+    border: none;
+  }
+  .sb-table-cards td + td {
+    border-top: 1px solid var(--line);
+  }
+  .sb-table-cards td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: left;
+    flex-shrink: 0;
+  }
+  .sb-table-cards td[data-label=""] {
+    display: none;
+  }
+}
+
 @media (max-width: 860px) {
   .sb-root {
     flex-direction: column;
@@ -1627,6 +1689,19 @@ select.sb-input option {
 }
 .sb-detail-actions .sb-btn {
   padding: 10px 18px;
+}
+/* Action destructrice (Annuler/Supprimer) d'un volet d'actions : toujours
+   la dernière de la liste dans le JSX (flex-wrap la place donc déjà en
+   bas), séparée par un filet et un espacement supplémentaire, teinte
+   corail discrète plutôt qu'un bouton plein — jamais au même niveau
+   visuel que l'action principale de la zone. */
+.sb-detail-actions-destructive {
+  width: 100%;
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--coral);
+  justify-content: center;
 }
 /* Valider/Rejeter un justificatif : plus grands et plus espacés que les
    actions secondaires ci-dessus (droits admin...) — deux boutons

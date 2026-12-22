@@ -684,46 +684,44 @@ export default function NouvelleCommandePage() {
             {lignes.length === 0 ? (
               <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 12 }}>{t("nouvelle.aucunArticleAjoute")}</p>
             ) : (
-              <div className="sb-table-scroll" style={{ marginTop: 14 }}>
-                <table className="sb-table">
-                  <thead>
-                    <tr>
-                      <th>{t("nouvelle.colArticle")}</th>
-                      <th style={{ textAlign: "right" }}>{t("nouvelle.colPrixVente")}</th>
-                      <th style={{ textAlign: "right" }}>{t("nouvelle.colPrixAchat")}</th>
-                      <th style={{ textAlign: "right" }}>{t("nouvelle.colMarge")}</th>
-                      <th style={{ textAlign: "right" }}>{t("nouvelle.colQte")}</th>
-                      <th style={{ textAlign: "right" }}>{t("nouvelle.colSousTotal")}</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lignes.map((l) => {
-                      const art = articles.find((a) => a.id === l.articleId);
-                      const margeUnitaire = art.prix_vente - art.prix_achat - (art.frais_annexes || 0);
-                      return (
-                        <tr key={l.articleId}>
-                          <td className="sb-nom-tronque" title={art.nom}>{tronquerMilieuNom(art.nom)}</td>
-                          <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(art.prix_vente)}</td>
-                          <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(art.prix_achat)}</td>
-                          <td className="sb-mono" style={{ textAlign: "right", color: margeUnitaire >= 0 ? "var(--emerald)" : "var(--coral)" }}>
-                            {fmt(margeUnitaire)}
-                          </td>
-                          <td className="sb-mono" style={{ textAlign: "right" }}>
-                            {l.quantite} {uniteLabel(art.unite)}
-                          </td>
-                          <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(art.prix_vente * l.quantite)}</td>
-                          <td>
-                            <button className="sb-btn sb-btn-ghost" style={{ padding: "3px 6px" }} onClick={() => removeLigne(l.articleId)}>
-                              <Trash2 size={12} />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <table className="sb-table sb-table-cards" style={{ marginTop: 14 }}>
+                <thead>
+                  <tr>
+                    <th>{t("nouvelle.colArticle")}</th>
+                    <th style={{ textAlign: "right" }}>{t("nouvelle.colPrixVente")}</th>
+                    <th style={{ textAlign: "right" }}>{t("nouvelle.colPrixAchat")}</th>
+                    <th style={{ textAlign: "right" }}>{t("nouvelle.colMarge")}</th>
+                    <th style={{ textAlign: "right" }}>{t("nouvelle.colQte")}</th>
+                    <th style={{ textAlign: "right" }}>{t("nouvelle.colSousTotal")}</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lignes.map((l) => {
+                    const art = articles.find((a) => a.id === l.articleId);
+                    const margeUnitaire = art.prix_vente - art.prix_achat - (art.frais_annexes || 0);
+                    return (
+                      <tr key={l.articleId}>
+                        <td className="sb-nom-tronque" title={art.nom} data-label={t("nouvelle.colArticle")}>{tronquerMilieuNom(art.nom)}</td>
+                        <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("nouvelle.colPrixVente")}>{fmt(art.prix_vente)}</td>
+                        <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("nouvelle.colPrixAchat")}>{fmt(art.prix_achat)}</td>
+                        <td className="sb-mono" style={{ textAlign: "right", color: margeUnitaire >= 0 ? "var(--emerald)" : "var(--coral)" }} data-label={t("nouvelle.colMarge")}>
+                          {fmt(margeUnitaire)}
+                        </td>
+                        <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("nouvelle.colQte")}>
+                          {l.quantite} {uniteLabel(art.unite)}
+                        </td>
+                        <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("nouvelle.colSousTotal")}>{fmt(art.prix_vente * l.quantite)}</td>
+                        <td data-label="">
+                          <button className="sb-btn sb-btn-ghost" style={{ padding: "3px 6px" }} onClick={() => removeLigne(l.articleId)}>
+                            <Trash2 size={12} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             )}
 
             {/* Entièrement facultatif — aucun article n'y est ajouté par
@@ -788,49 +786,47 @@ export default function NouvelleCommandePage() {
             )}
 
             {lignesOffertes.length > 0 && (
-              <div className="sb-table-scroll" style={{ marginTop: 14 }}>
-                <table className="sb-table">
-                  <thead>
-                    <tr>
-                      <th>{t("nouvelle.colArticle")}</th>
-                      <th style={{ textAlign: "right" }}>{t("nouvelle.colQte")}</th>
-                      <th style={{ textAlign: "right" }}>{t("nouvelle.colCout")}</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lignesOffertes.map((l) => {
-                      const art = articles.find((a) => a.id === l.articleId);
-                      const cout = art.prix_achat + (art.frais_annexes || 0);
-                      return (
-                        <tr key={l.articleId}>
-                          <td>
-                            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                              <span className="sb-badge sb-badge-amber" style={{ flexShrink: 0 }}>
-                                🎁 {t("nouvelle.offert")}
-                              </span>
-                              <span className="sb-nom-tronque" title={art.nom} style={{ flex: 1, minWidth: 0 }}>
-                                {tronquerMilieuNom(art.nom)}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="sb-mono" style={{ textAlign: "right" }}>
-                            {l.quantite} {uniteLabel(art.unite)}
-                          </td>
-                          <td className="sb-mono" style={{ textAlign: "right", color: "var(--coral)" }}>
-                            {fmt(cout * l.quantite)}
-                          </td>
-                          <td>
-                            <button className="sb-btn sb-btn-ghost" style={{ padding: "3px 6px" }} onClick={() => removeLigneOfferte(l.articleId)}>
-                              <Trash2 size={12} />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <table className="sb-table sb-table-cards" style={{ marginTop: 14 }}>
+                <thead>
+                  <tr>
+                    <th>{t("nouvelle.colArticle")}</th>
+                    <th style={{ textAlign: "right" }}>{t("nouvelle.colQte")}</th>
+                    <th style={{ textAlign: "right" }}>{t("nouvelle.colCout")}</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lignesOffertes.map((l) => {
+                    const art = articles.find((a) => a.id === l.articleId);
+                    const cout = art.prix_achat + (art.frais_annexes || 0);
+                    return (
+                      <tr key={l.articleId}>
+                        <td data-label={t("nouvelle.colArticle")}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <span className="sb-badge sb-badge-amber" style={{ flexShrink: 0 }}>
+                              🎁 {t("nouvelle.offert")}
+                            </span>
+                            <span className="sb-nom-tronque" title={art.nom} style={{ flex: 1, minWidth: 0 }}>
+                              {tronquerMilieuNom(art.nom)}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("nouvelle.colQte")}>
+                          {l.quantite} {uniteLabel(art.unite)}
+                        </td>
+                        <td className="sb-mono" style={{ textAlign: "right", color: "var(--coral)" }} data-label={t("nouvelle.colCout")}>
+                          {fmt(cout * l.quantite)}
+                        </td>
+                        <td data-label="">
+                          <button className="sb-btn sb-btn-ghost" style={{ padding: "3px 6px" }} onClick={() => removeLigneOfferte(l.articleId)}>
+                            <Trash2 size={12} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             )}
           </>
         )}

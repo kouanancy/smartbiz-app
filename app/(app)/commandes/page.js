@@ -2,7 +2,7 @@
 
 import { useCallback, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Search } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, dateLocale } from "@/lib/format";
@@ -11,6 +11,7 @@ import { t as tBase } from "@/lib/i18n";
 import { exportToExcel, dateFichier } from "@/lib/exportExcel";
 import { quantiteRetourneeParLigne, statutRetourCommande } from "@/lib/retours";
 import Pagination from "@/components/Pagination";
+import ClearableInput from "@/components/ClearableInput";
 
 const STATUT_BADGE_CLASS = {
   en_attente: "sb-badge-amber",
@@ -32,8 +33,13 @@ const FILTRES_STATUT_KEYS = ["toutes", "en_attente", "livree"];
 // sert à afficher le badge « Réservée ») n'y apparaissent jamais — ce qui
 // suit reste la même sélection qu'avant pour toute colonne réellement
 // utilisée, seules les colonnes inutiles ont été retirées.
+// clients!inner (plutôt que clients simple) : client_id n'est jamais nul
+// sur une commande, donc cette jointure ne filtre jamais de ligne à elle
+// seule — seulement nécessaire pour que `.ilike("clients.nom", ...)"
+// (recherche par client, voir appliquerFiltreStatut plus bas) porte
+// réellement sur la boutique courante.
 const COMMANDE_SELECT =
-  "*, clients(nom), commande_lignes(id, quantite, offert, articles(nom, unite)), commande_acomptes(statut), retours(id, retour_lignes(commande_ligne_id, quantite))";
+  "*, clients!inner(nom), commande_lignes(id, quantite, offert, articles(nom, unite)), commande_acomptes(statut), retours(id, retour_lignes(commande_ligne_id, quantite))";
 
 export default function CommandesPage() {
   const { business } = useAuth();
@@ -50,17 +56,33 @@ export default function CommandesPage() {
   // Indépendant du filtre statut (une source n'est pas un statut) —
   // combiné avec lui, jamais mélangé dans la même rangée de pastilles.
   const [filtreBoutiqueEnLigne, setFiltreBoutiqueEnLigne] = useState(false);
+  const [q, setQ] = useState("");
+  const [qDebounced, setQDebounced] = useState("");
 
-  // Filtres statut + source appliqués côté serveur — partagés entre le
-  // chargement paginé et l'export Excel, qui doivent respecter les mêmes
-  // filtres.
+  // Recherche client tapée au fil de l'eau, requêtée après une courte
+  // pause (300 ms, même principe que app/(app)/clients/page.js) pour ne
+  // pas interroger Supabase à chaque frappe.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setQDebounced(q.trim());
+      setPage(0);
+    }, 300);
+    return () => clearTimeout(id);
+  }, [q]);
+
+  // Filtres statut + source + recherche client appliqués côté serveur —
+  // partagés entre le chargement paginé et l'export Excel, qui doivent
+  // respecter les mêmes filtres. La recherche porte sur clients!inner.nom
+  // (voir COMMANDE_SELECT plus haut) : un nom de client, jamais un numéro
+  // de commande ni aucune autre colonne.
   const appliquerFiltreStatut = useCallback(
     (query) => {
-      let q = filtreStatut === "toutes" ? query : query.eq("statut", filtreStatut);
-      if (filtreBoutiqueEnLigne) q = q.eq("source", "boutique_en_ligne");
-      return q;
+      let q2 = filtreStatut === "toutes" ? query : query.eq("statut", filtreStatut);
+      if (filtreBoutiqueEnLigne) q2 = q2.eq("source", "boutique_en_ligne");
+      if (qDebounced) q2 = q2.ilike("clients.nom", `%${qDebounced}%`);
+      return q2;
     },
-    [filtreStatut, filtreBoutiqueEnLigne]
+    [filtreStatut, filtreBoutiqueEnLigne, qDebounced]
   );
 
   // Destination du rappel quotidien « Commandes à emballer » (voir
@@ -150,8 +172,8 @@ export default function CommandesPage() {
             `${l.articles?.nom ?? "—"} ×${l.quantite} ${uniteLabel(l.articles?.unite)}${l.offert ? ` (${t("commandes.exportOffert")})` : ""}`
         )
         .join(", "),
-      [t("commandes.colCa")]: c.ca,
-      [t("commandes.colMargeReelle")]: c.marge,
+      [t("commandes.colCa")]: c.ca - (c.remise_montant || 0),
+      [t("commandes.colMargeReelle")]: c.marge - (c.remise_montant || 0),
       [t("commandes.colStatut")]: t(`common.commandeStatut.${c.statut}`) || c.statut,
     }));
     exportToExcel(`commandes-${dateFichier()}.xlsx`, "Commandes", rows);
@@ -178,21 +200,33 @@ export default function CommandesPage() {
         </div>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "14px 0" }}>
-        <div className="sb-toggle-group" style={{ flexWrap: "wrap", display: "inline-flex" }}>
+      {/* Ligne 1 : recherche client + statut — un menu déroulant plutôt
+          qu'une pastille parmi d'autres (même principe que app/(app)/
+          articles/page.js), pour qu'il ne soit jamais confondu avec le
+          filtre boutique en ligne, qui n'a rien à voir avec le statut. */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, margin: "14px 0" }}>
+        <ClearableInput
+          wrapStyle={{ flex: "1 1 220px", maxWidth: 320 }}
+          leftIcon={<Search size={14} style={{ position: "absolute", left: 10, top: 10, color: "var(--muted)" }} />}
+          placeholder={t("commandes.searchPlaceholder")}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          clearLabel={t("common.clearField")}
+        />
+        <select
+          className={`sb-filtre-statut${filtreStatut !== "toutes" ? " sb-filtre-statut-applique" : ""}`}
+          value={filtreStatut}
+          onChange={(e) => {
+            setFiltreStatut(e.target.value);
+            setPage(0);
+          }}
+        >
           {filtresStatut.map((opt) => (
-            <button
-              key={opt.key}
-              className={`sb-toggle-item${filtreStatut === opt.key ? " active" : ""}`}
-              onClick={() => {
-                setFiltreStatut(opt.key);
-                setPage(0);
-              }}
-            >
-              {opt.label}
-            </button>
+            <option key={opt.key} value={opt.key}>
+              {t("commandes.filtreStatutOption", { label: opt.label })}
+            </option>
           ))}
-        </div>
+        </select>
         {business?.module_boutique_en_ligne_actif && (
           <div className="sb-toggle-group" style={{ display: "inline-flex" }}>
             <button
@@ -209,8 +243,10 @@ export default function CommandesPage() {
       </div>
 
       <div className="sb-card">
-        <div className="sb-table-scroll">
-          <table className="sb-table">
+        {commandes.length === 0 ? (
+          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandes.aucuneCommande")}</p>
+        ) : (
+          <table className="sb-table sb-table-cards">
             <thead>
               <tr>
                 <th>{t("dashboard.colNumero")}</th>
@@ -223,6 +259,7 @@ export default function CommandesPage() {
             <tbody>
               {commandes.map((c) => {
                 const statutRetour = statutRetourCommande(c, quantiteRetourneeParLigne(c.retours));
+                const caNet = c.ca - (c.remise_montant || 0);
                 return (
                   <tr
                     key={c.id}
@@ -230,9 +267,9 @@ export default function CommandesPage() {
                     onClick={() => router.push(`/commandes/${c.id}`)}
                     style={c.statut === "annulee" ? { opacity: 0.55 } : undefined}
                   >
-                    <td className="sb-mono">{c.numero}</td>
-                    <td>{new Date(c.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
-                    <td className="sb-nom-tronque">
+                    <td className="sb-mono" data-label={t("dashboard.colNumero")}>{c.numero}</td>
+                    <td data-label={t("dashboard.colDate")}>{new Date(c.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
+                    <td className="sb-nom-tronque" data-label={t("commandes.colCliente")}>
                       {c.clients?.nom ?? "—"}
                       {c.source === "boutique_en_ligne" && (
                         <span className="sb-badge sb-badge-muted" style={{ marginLeft: 6, fontSize: 10.5 }}>
@@ -240,7 +277,7 @@ export default function CommandesPage() {
                         </span>
                       )}
                     </td>
-                    <td>
+                    <td data-label={t("commandes.colStatut")}>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                         <span className={`sb-badge ${STATUT_BADGE_CLASS[c.statut] || "sb-badge-amber"}`}>
                           {t(`common.commandeStatut.${c.statut}`) || c.statut}
@@ -253,13 +290,13 @@ export default function CommandesPage() {
                         )}
                       </span>
                     </td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(c.ca)}</td>
+                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colCa")}>{fmt(caNet)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-        </div>
+        )}
         <Pagination page={page} totalPages={totalPages} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: totalPages })} />
       </div>
     </div>
