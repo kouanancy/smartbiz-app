@@ -116,34 +116,32 @@ export default function FournisseursPage() {
         {fournisseurs.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("fournisseurs.aucunFournisseur")}</p>
         ) : (
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("fournisseurs.colNom")}</th>
-                  <th>{t("fournisseurs.colTelephone")}</th>
-                  <th>{t("fournisseurs.colPays")}</th>
-                  <th>{t("fournisseurs.colStatut")}</th>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("fournisseurs.colNom")}</th>
+                <th>{t("fournisseurs.colTelephone")}</th>
+                <th>{t("fournisseurs.colPays")}</th>
+                <th>{t("fournisseurs.colStatut")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fournisseurs.map((f) => (
+                <tr key={f.id} className="sb-row-clickable" onClick={() => router.push(`/achats/fournisseurs/${f.id}`)}>
+                  <td className="sb-nom-tronque" data-label={t("fournisseurs.colNom")}>{f.nom}</td>
+                  <td className="sb-mono" style={{ color: "var(--muted)" }} data-label={t("fournisseurs.colTelephone")}>{f.telephone || "—"}</td>
+                  <td style={{ color: "var(--muted)" }} data-label={t("fournisseurs.colPays")}>{f.pays || "—"}</td>
+                  <td data-label={t("fournisseurs.colStatut")}>
+                    {f.actif === false ? (
+                      <span className="sb-badge sb-badge-amber">{t("common.badgeDesactive")}</span>
+                    ) : (
+                      <span className="sb-badge sb-badge-emerald">{t("common.badgeActif")}</span>
+                    )}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {fournisseurs.map((f) => (
-                  <tr key={f.id} className="sb-row-clickable" onClick={() => router.push(`/achats/fournisseurs/${f.id}`)}>
-                    <td className="sb-nom-tronque">{f.nom}</td>
-                    <td className="sb-mono" style={{ color: "var(--muted)" }}>{f.telephone || "—"}</td>
-                    <td style={{ color: "var(--muted)" }}>{f.pays || "—"}</td>
-                    <td>
-                      {f.actif === false ? (
-                        <span className="sb-badge sb-badge-amber">{t("common.badgeDesactive")}</span>
-                      ) : (
-                        <span className="sb-badge sb-badge-emerald">{t("common.badgeActif")}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         )}
         <Pagination page={page} totalPages={totalPages} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: totalPages })} />
       </div>

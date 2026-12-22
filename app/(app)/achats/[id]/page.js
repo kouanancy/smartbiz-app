@@ -256,43 +256,41 @@ export default function ReceptionDetailPage() {
         {lignes.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("achats.aucuneLigne")}</p>
         ) : (
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("achats.colArticleLigne")}</th>
-                  <th style={{ textAlign: "right" }}>{t("achats.colQuantite")}</th>
-                  <th style={{ textAlign: "right" }}>{t("achats.colCoutUnitaire")}</th>
-                  <th style={{ textAlign: "right" }}>{t("achats.colFraisLigne")}</th>
-                  {!estBrouillon && <th style={{ textAlign: "right" }}>{t("achats.colCoutRevient")}</th>}
-                  {!estBrouillon && <th style={{ textAlign: "right" }}>{t("achats.colStock")}</th>}
-                  {estBrouillon && <th></th>}
-                </tr>
-              </thead>
-              <tbody>
-                {lignes.map((l) => (
-                  <tr key={l.id}>
-                    <td className="sb-nom-tronque" title={nomLigne(l)}>
-                      {tronquerMilieuNom(nomLigne(l))}
-                      {!l.article_id && <span className="sb-badge sb-badge-emerald" style={{ marginLeft: 6, fontSize: 10 }}>{t("achats.nouvelArticleBadge")}</span>}
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("achats.colArticleLigne")}</th>
+                <th style={{ textAlign: "right" }}>{t("achats.colQuantite")}</th>
+                <th style={{ textAlign: "right" }}>{t("achats.colCoutUnitaire")}</th>
+                <th style={{ textAlign: "right" }}>{t("achats.colFraisLigne")}</th>
+                {!estBrouillon && <th style={{ textAlign: "right" }}>{t("achats.colCoutRevient")}</th>}
+                {!estBrouillon && <th style={{ textAlign: "right" }}>{t("achats.colStock")}</th>}
+                {estBrouillon && <th></th>}
+              </tr>
+            </thead>
+            <tbody>
+              {lignes.map((l) => (
+                <tr key={l.id}>
+                  <td className="sb-nom-tronque" title={nomLigne(l)} data-label={t("achats.colArticleLigne")}>
+                    {tronquerMilieuNom(nomLigne(l))}
+                    {!l.article_id && <span className="sb-badge sb-badge-emerald" style={{ marginLeft: 6, fontSize: 10 }}>{t("achats.nouvelArticleBadge")}</span>}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("achats.colQuantite")}>{l.quantite} {uniteLabel(uniteLigne(l))}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("achats.colCoutUnitaire")}>{fmt(l.cout_unitaire)}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("achats.colFraisLigne")}>{fmt(reception.frais_groupes && estBrouillon ? 0 : estBrouillon ? l.frais_annexes || 0 : l.frais_repartis || 0)}</td>
+                  {!estBrouillon && <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("achats.colCoutRevient")}>{fmt(l.cout_revient_unitaire)}</td>}
+                  {!estBrouillon && <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("achats.colStock")}>{l.stock_avant} → {l.stock_apres}</td>}
+                  {estBrouillon && (
+                    <td data-label="">
+                      <button className="sb-btn sb-btn-ghost" style={{ padding: "3px 6px" }} onClick={() => supprimerLigne(l)}>
+                        <Trash2 size={12} />
+                      </button>
                     </td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{l.quantite} {uniteLabel(uniteLigne(l))}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(l.cout_unitaire)}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(reception.frais_groupes && estBrouillon ? 0 : estBrouillon ? l.frais_annexes || 0 : l.frais_repartis || 0)}</td>
-                    {!estBrouillon && <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(l.cout_revient_unitaire)}</td>}
-                    {!estBrouillon && <td className="sb-mono" style={{ textAlign: "right" }}>{l.stock_avant} → {l.stock_apres}</td>}
-                    {estBrouillon && (
-                      <td>
-                        <button className="sb-btn sb-btn-ghost" style={{ padding: "3px 6px" }} onClick={() => supprimerLigne(l)}>
-                          <Trash2 size={12} />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
 
         {estBrouillon && (
@@ -339,23 +337,23 @@ export default function ReceptionDetailPage() {
 
       <div className="sb-detail-actions">
         {estBrouillon && (
-          <>
-            <button className="sb-btn sb-btn-emerald" onClick={valider} disabled={validating || lignes.length === 0}>
-              <CheckCircle2 size={15} /> {validating ? t("achats.validationEnCours") : t("achats.validerReception")}
-            </button>
-            <button className="sb-btn sb-btn-ghost" style={{ color: "var(--coral)" }} onClick={supprimerBrouillon}>
-              <Trash2 size={15} /> {t("achats.supprimerBrouillon")}
-            </button>
-          </>
-        )}
-        {reception.statut === "validee" && (
-          <button className="sb-btn sb-btn-ghost" style={{ color: "var(--coral)" }} onClick={annuler}>
-            <XCircle size={15} /> {t("achats.annulerReception")}
+          <button className="sb-btn sb-btn-primary" onClick={valider} disabled={validating || lignes.length === 0}>
+            <CheckCircle2 size={15} /> {validating ? t("achats.validationEnCours") : t("achats.validerReception")}
           </button>
         )}
         {reception.statut !== "brouillon" && (
           <button className="sb-btn sb-btn-ghost" onClick={() => setPreviewOpen(true)}>
             <Download size={15} /> {t("achats.telechargerPdf")}
+          </button>
+        )}
+        {estBrouillon && (
+          <button className="sb-btn sb-btn-ghost sb-detail-actions-destructive" onClick={supprimerBrouillon}>
+            <Trash2 size={15} /> {t("achats.supprimerBrouillon")}
+          </button>
+        )}
+        {reception.statut === "validee" && (
+          <button className="sb-btn sb-btn-ghost sb-detail-actions-destructive" onClick={annuler}>
+            <XCircle size={15} /> {t("achats.annulerReception")}
           </button>
         )}
       </div>

@@ -1374,6 +1374,7 @@ select.sb-input option {
   }
   .sb-table-cards,
   .sb-table-cards tbody,
+  .sb-table-cards tfoot,
   .sb-table-cards tr,
   .sb-table-cards td {
     display: block;
@@ -1385,8 +1386,11 @@ select.sb-input option {
     padding: 4px 12px;
     margin-bottom: 10px;
   }
-  .sb-table-cards tr:last-child {
+  .sb-table-cards tbody tr:last-child {
     margin-bottom: 0;
+  }
+  .sb-table-cards tfoot tr {
+    margin-top: -4px;
   }
   .sb-table-cards td {
     display: flex;

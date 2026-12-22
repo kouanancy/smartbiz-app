@@ -183,42 +183,40 @@ export default function CaisseJournalPage() {
           ) : lignes.length === 0 ? (
             <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("caisse.aucunMouvement")}</p>
           ) : (
-            <div className="sb-table-scroll">
-              <table className="sb-table">
-                <thead>
-                  <tr>
-                    <th>{t("caisse.colDate")}</th>
-                    <th>{t("caisse.colLibelle")}</th>
-                    <th>{t("caisse.colLigne")}</th>
-                    <th style={{ textAlign: "right" }}>{t("caisse.colMontant")}</th>
-                    <th>{t("caisse.colReference")}</th>
+            <table className="sb-table sb-table-cards">
+              <thead>
+                <tr>
+                  <th>{t("caisse.colDate")}</th>
+                  <th>{t("caisse.colLibelle")}</th>
+                  <th>{t("caisse.colLigne")}</th>
+                  <th style={{ textAlign: "right" }}>{t("caisse.colMontant")}</th>
+                  <th>{t("caisse.colReference")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lignes.map((l) => (
+                  <tr key={l.id}>
+                    <td className="sb-mono" data-label={t("caisse.colDate")}>{new Date(l.date_mouvement).toLocaleDateString(dateLocale(business?.langue))}</td>
+                    <td data-label={t("caisse.colLibelle")}>{l.libelle || "—"}</td>
+                    <td data-label={t("caisse.colLigne")}>
+                      <span className={`sb-badge ${LIGNE_CLASS[l.ligne]}`}>{ligneLabel(l.ligne)}</span>
+                    </td>
+                    <td className="sb-mono" style={{ textAlign: "right", color: l.montant >= 0 ? "var(--emerald)" : "var(--coral)" }} data-label={t("caisse.colMontant")}>
+                      {l.montant >= 0 ? "+" : ""}{fmt(l.montant)}
+                    </td>
+                    <td data-label={t("caisse.colReference")}>
+                      {l.commande_id ? (
+                        <Link href={`/commandes/${l.commande_id}`} style={{ textDecoration: "underline" }}>
+                          {referenceLigne(l)}
+                        </Link>
+                      ) : (
+                        referenceLigne(l)
+                      )}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {lignes.map((l) => (
-                    <tr key={l.id}>
-                      <td className="sb-mono">{new Date(l.date_mouvement).toLocaleDateString(dateLocale(business?.langue))}</td>
-                      <td>{l.libelle || "—"}</td>
-                      <td>
-                        <span className={`sb-badge ${LIGNE_CLASS[l.ligne]}`}>{ligneLabel(l.ligne)}</span>
-                      </td>
-                      <td className="sb-mono" style={{ textAlign: "right", color: l.montant >= 0 ? "var(--emerald)" : "var(--coral)" }}>
-                        {l.montant >= 0 ? "+" : ""}{fmt(l.montant)}
-                      </td>
-                      <td>
-                        {l.commande_id ? (
-                          <Link href={`/commandes/${l.commande_id}`} style={{ textDecoration: "underline" }}>
-                            {referenceLigne(l)}
-                          </Link>
-                        ) : (
-                          referenceLigne(l)
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           )}
           <Pagination page={page} totalPages={Math.ceil(totalCount / PAGE_SIZE)} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: Math.max(1, Math.ceil(totalCount / PAGE_SIZE)) })} />
         </div>

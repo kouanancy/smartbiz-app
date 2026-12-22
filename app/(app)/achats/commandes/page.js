@@ -127,40 +127,38 @@ export default function CommandesFournisseursPage() {
         {commandes.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandesFournisseurs.aucuneCommande")}</p>
         ) : (
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("dashboard.colNumero")}</th>
-                  <th>{t("dashboard.colDate")}</th>
-                  <th>{t("achats.colFournisseur")}</th>
-                  <th style={{ textAlign: "right" }}>{t("achats.colTotal")}</th>
-                  <th>{t("commandesFournisseurs.colStatut")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {commandes.map((c) => {
-                  const total = (c.commande_fournisseur_lignes || []).reduce((s, l) => s + l.quantite_commandee * l.cout_unitaire_prevu, 0) + (c.commande_fournisseur_frais || []).reduce((s, f) => s + f.montant, 0);
-                  return (
-                    <tr
-                      key={c.id}
-                      className="sb-row-clickable"
-                      onClick={() => router.push(`/achats/commandes/${c.id}`)}
-                      style={c.statut === "annulee" ? { opacity: 0.55 } : undefined}
-                    >
-                      <td className="sb-mono">{c.numero}</td>
-                      <td>{new Date(c.date_commande).toLocaleDateString(dateLocale(business?.langue))}</td>
-                      <td className="sb-nom-tronque">{c.fournisseurs?.nom || "—"}</td>
-                      <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(total)}</td>
-                      <td>
-                        <span className={`sb-badge ${STATUT_BADGE_CLASS[c.statut]}`}>{t(`commandesFournisseurs.statut.${c.statut}`)}</span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("dashboard.colNumero")}</th>
+                <th>{t("dashboard.colDate")}</th>
+                <th>{t("achats.colFournisseur")}</th>
+                <th style={{ textAlign: "right" }}>{t("achats.colTotal")}</th>
+                <th>{t("commandesFournisseurs.colStatut")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {commandes.map((c) => {
+                const total = (c.commande_fournisseur_lignes || []).reduce((s, l) => s + l.quantite_commandee * l.cout_unitaire_prevu, 0) + (c.commande_fournisseur_frais || []).reduce((s, f) => s + f.montant, 0);
+                return (
+                  <tr
+                    key={c.id}
+                    className="sb-row-clickable"
+                    onClick={() => router.push(`/achats/commandes/${c.id}`)}
+                    style={c.statut === "annulee" ? { opacity: 0.55 } : undefined}
+                  >
+                    <td className="sb-mono" data-label={t("dashboard.colNumero")}>{c.numero}</td>
+                    <td data-label={t("dashboard.colDate")}>{new Date(c.date_commande).toLocaleDateString(dateLocale(business?.langue))}</td>
+                    <td className="sb-nom-tronque" data-label={t("achats.colFournisseur")}>{c.fournisseurs?.nom || "—"}</td>
+                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("achats.colTotal")}>{fmt(total)}</td>
+                    <td data-label={t("commandesFournisseurs.colStatut")}>
+                      <span className={`sb-badge ${STATUT_BADGE_CLASS[c.statut]}`}>{t(`commandesFournisseurs.statut.${c.statut}`)}</span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
         <Pagination page={page} totalPages={totalPages} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: totalPages })} />
       </div>

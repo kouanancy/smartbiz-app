@@ -437,28 +437,26 @@ export default function TresoreriePage() {
 
         <div className="sb-card">
           <div className="sb-section-title">{t("tresorerie.tableTitle")}</div>
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("tresorerie.colMois")}</th>
-                  <th style={{ textAlign: "right" }}>{t("tresorerie.colCa")}</th>
-                  <th style={{ textAlign: "right" }}>{t("tresorerie.colMarge")}</th>
-                  <th style={{ textAlign: "right" }}>{t("tresorerie.colRetours")}</th>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("tresorerie.colMois")}</th>
+                <th style={{ textAlign: "right" }}>{t("tresorerie.colCa")}</th>
+                <th style={{ textAlign: "right" }}>{t("tresorerie.colMarge")}</th>
+                <th style={{ textAlign: "right" }}>{t("tresorerie.colRetours")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tableRows.map((b) => (
+                <tr key={b.key}>
+                  <td data-label={t("tresorerie.colMois")}>{b.labelFull}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("tresorerie.colCa")}>{fmt(b.ca)}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("tresorerie.colMarge")}>{fmt(b.marge)}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("tresorerie.colRetours")}>{b.retours > 0 ? fmt(b.retours) : "—"}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {tableRows.map((b) => (
-                  <tr key={b.key}>
-                    <td>{b.labelFull}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(b.ca)}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(b.marge)}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{b.retours > 0 ? fmt(b.retours) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
 

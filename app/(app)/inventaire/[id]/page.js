@@ -158,7 +158,7 @@ export default function InventaireDetailPage() {
       : inventaire.perimetre_categorie_ids.map((id) => categorieName(id)).join(", ");
 
   return (
-    <div className="sb-page-detail">
+    <div className="sb-page-wide">
       <button className="sb-back-link" onClick={() => router.push("/inventaire")}>
         <ArrowLeft size={15} /> {t("inventaire.detailBackToList")}
       </button>
@@ -175,114 +175,107 @@ export default function InventaireDetailPage() {
         </span>
       </div>
 
+      <div className="sb-split">
       {estBrouillon && (
-        <div className="sb-card" style={{ marginTop: 14, marginBottom: 16 }}>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <div style={{ position: "relative" }}>
-                <Search size={14} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--text-faint)" }} />
-                <input
-                  className="sb-input"
-                  style={{ paddingLeft: 30, width: 220 }}
-                  placeholder={t("inventaire.recherchePlaceholder")}
-                  value={recherche}
-                  onChange={(e) => setRecherche(e.target.value)}
-                />
-              </div>
-              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
-                <input type="checkbox" checked={nonComptesSeulement} onChange={(e) => setNonComptesSeulement(e.target.checked)} />
-                {t("inventaire.filtreNonComptes")}
-              </label>
+        <div className="sb-card sb-split-col-1" style={{ marginTop: 14, marginBottom: 16 }}>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <div style={{ position: "relative" }}>
+              <Search size={14} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--text-faint)" }} />
+              <input
+                className="sb-input"
+                style={{ paddingLeft: 30, width: 220 }}
+                placeholder={t("inventaire.recherchePlaceholder")}
+                value={recherche}
+                onChange={(e) => setRecherche(e.target.value)}
+              />
             </div>
-            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-              <button className="sb-btn sb-btn-ghost" onClick={() => setFicheOpen(true)}>
-                <Download size={14} /> {t("inventaire.telechargerFiche")}
-              </button>
-            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+              <input type="checkbox" checked={nonComptesSeulement} onChange={(e) => setNonComptesSeulement(e.target.checked)} />
+              {t("inventaire.filtreNonComptes")}
+            </label>
           </div>
         </div>
       )}
 
-      <div className="sb-card" style={{ marginBottom: 16 }}>
-        <div className="sb-table-scroll">
-          <table className="sb-table">
-            <thead>
-              <tr>
-                <th style={{ width: 48 }}></th>
-                <th>{t("articles.colCode")}</th>
-                <th>{t("inventaire.colArticle")}</th>
-                <th>{t("articles.colCategorie")}</th>
-                <th style={{ textAlign: "right" }}>{t("inventaire.colStockDebut")}</th>
-                <th style={{ textAlign: "right" }}>{t("inventaire.colQuantiteComptee")}</th>
-                {!estBrouillon && <th style={{ textAlign: "right" }}>{t("inventaire.colEcart")}</th>}
-                {estBrouillon && <th>{t("inventaire.colRemarque")}</th>}
+      <div className="sb-card sb-split-col-1" style={{ marginTop: estBrouillon ? 0 : 14, marginBottom: 16 }}>
+        <table className="sb-table sb-table-cards">
+          <thead>
+            <tr>
+              <th style={{ width: 48 }}></th>
+              <th>{t("articles.colCode")}</th>
+              <th>{t("inventaire.colArticle")}</th>
+              <th>{t("articles.colCategorie")}</th>
+              <th style={{ textAlign: "right" }}>{t("inventaire.colStockDebut")}</th>
+              <th style={{ textAlign: "right" }}>{t("inventaire.colQuantiteComptee")}</th>
+              {!estBrouillon && <th style={{ textAlign: "right" }}>{t("inventaire.colEcart")}</th>}
+              {estBrouillon && <th>{t("inventaire.colRemarque")}</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {lignesAffichees.map((l) => (
+              <tr key={l.id}>
+                <td data-label="">
+                  {l.articles?.image_url ? (
+                    <div className="sb-thumb-upload">
+                      <img src={l.articles.image_url} alt="" />
+                    </div>
+                  ) : null}
+                </td>
+                <td className="sb-mono" style={{ color: "var(--muted)" }} data-label={t("articles.colCode")}>{l.articles?.code}</td>
+                <td className="sb-nom-tronque" title={l.articles?.nom} data-label={t("inventaire.colArticle")}>
+                  {tronquerMilieuNom(l.articles?.nom || "")}
+                  {l.quantite_comptee === null && (
+                    <span className="sb-badge sb-badge-amber" style={{ marginLeft: 6, fontSize: 10 }}>{t("inventaire.nonCompteBadge")}</span>
+                  )}
+                  {l.stock_modifie_depuis_debut && (
+                    <span className="sb-badge sb-badge-coral" style={{ marginLeft: 6, fontSize: 10 }}>{t("inventaire.stockModifieBadge")}</span>
+                  )}
+                </td>
+                <td className="sb-nom-tronque" style={{ color: "var(--muted)" }} data-label={t("articles.colCategorie")}>{categorieName(l.articles?.categorie_id)}</td>
+                <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("inventaire.colStockDebut")}>{l.stock_debut} {uniteLabel(l.articles?.unite)}</td>
+                <td style={{ textAlign: "right" }} data-label={t("inventaire.colQuantiteComptee")}>
+                  {estBrouillon ? (
+                    <input
+                      className="sb-input"
+                      style={{ width: 90, textAlign: "right" }}
+                      type="number"
+                      min={0}
+                      value={l.quantite_comptee ?? ""}
+                      placeholder="—"
+                      onChange={(e) =>
+                        setLignes((ls) => ls.map((x) => (x.id === l.id ? { ...x, quantite_comptee: e.target.value === "" ? null : Number(e.target.value) } : x)))
+                      }
+                      onBlur={(e) => majLigne(l, { quantite_comptee: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) })}
+                    />
+                  ) : (
+                    <span className="sb-mono">{l.quantite_comptee ?? "—"}</span>
+                  )}
+                </td>
+                {!estBrouillon && (
+                  <td className="sb-mono" style={{ textAlign: "right", color: l.ecart > 0 ? "var(--emerald)" : l.ecart < 0 ? "var(--coral)" : undefined }} data-label={t("inventaire.colEcart")}>
+                    {l.ecart === null ? "—" : l.ecart > 0 ? `+${l.ecart}` : l.ecart}
+                  </td>
+                )}
+                {estBrouillon && (
+                  <td data-label={t("inventaire.colRemarque")}>
+                    <input
+                      className="sb-input"
+                      placeholder={t("inventaire.remarquePlaceholder")}
+                      value={l.remarque || ""}
+                      onChange={(e) => setLignes((ls) => ls.map((x) => (x.id === l.id ? { ...x, remarque: e.target.value } : x)))}
+                      onBlur={(e) => majLigne(l, { remarque: e.target.value.trim() || null })}
+                    />
+                  </td>
+                )}
               </tr>
-            </thead>
-            <tbody>
-              {lignesAffichees.map((l) => (
-                <tr key={l.id}>
-                  <td>
-                    {l.articles?.image_url ? (
-                      <div className="sb-thumb-upload">
-                        <img src={l.articles.image_url} alt="" />
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="sb-mono" style={{ color: "var(--muted)" }}>{l.articles?.code}</td>
-                  <td className="sb-nom-tronque" title={l.articles?.nom}>
-                    {tronquerMilieuNom(l.articles?.nom || "")}
-                    {l.quantite_comptee === null && (
-                      <span className="sb-badge sb-badge-amber" style={{ marginLeft: 6, fontSize: 10 }}>{t("inventaire.nonCompteBadge")}</span>
-                    )}
-                    {l.stock_modifie_depuis_debut && (
-                      <span className="sb-badge sb-badge-coral" style={{ marginLeft: 6, fontSize: 10 }}>{t("inventaire.stockModifieBadge")}</span>
-                    )}
-                  </td>
-                  <td className="sb-nom-tronque" style={{ color: "var(--muted)" }}>{categorieName(l.articles?.categorie_id)}</td>
-                  <td className="sb-mono" style={{ textAlign: "right" }}>{l.stock_debut} {uniteLabel(l.articles?.unite)}</td>
-                  <td style={{ textAlign: "right" }}>
-                    {estBrouillon ? (
-                      <input
-                        className="sb-input"
-                        style={{ width: 90, textAlign: "right" }}
-                        type="number"
-                        min={0}
-                        value={l.quantite_comptee ?? ""}
-                        placeholder="—"
-                        onChange={(e) =>
-                          setLignes((ls) => ls.map((x) => (x.id === l.id ? { ...x, quantite_comptee: e.target.value === "" ? null : Number(e.target.value) } : x)))
-                        }
-                        onBlur={(e) => majLigne(l, { quantite_comptee: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) })}
-                      />
-                    ) : (
-                      <span className="sb-mono">{l.quantite_comptee ?? "—"}</span>
-                    )}
-                  </td>
-                  {!estBrouillon && (
-                    <td className="sb-mono" style={{ textAlign: "right", color: l.ecart > 0 ? "var(--emerald)" : l.ecart < 0 ? "var(--coral)" : undefined }}>
-                      {l.ecart === null ? "—" : l.ecart > 0 ? `+${l.ecart}` : l.ecart}
-                    </td>
-                  )}
-                  {estBrouillon && (
-                    <td>
-                      <input
-                        className="sb-input"
-                        placeholder={t("inventaire.remarquePlaceholder")}
-                        value={l.remarque || ""}
-                        onChange={(e) => setLignes((ls) => ls.map((x) => (x.id === l.id ? { ...x, remarque: e.target.value } : x)))}
-                        onBlur={(e) => majLigne(l, { remarque: e.target.value.trim() || null })}
-                      />
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       </div>
 
+      <aside className="sb-split-aside">
       {!estBrouillon && lignesEcarts.length > 0 && (
-        <div className="sb-card" style={{ marginBottom: 16, maxWidth: 360 }}>
+        <div className="sb-card" style={{ marginBottom: 16 }}>
           <div className="sb-section-title" style={{ fontSize: 13 }}>{t("inventaire.recapTitle")}</div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
             <span style={{ color: "var(--muted)" }}>{t("inventaire.recapNbEcarts", { n: lignesEcarts.length })}</span>
@@ -299,10 +292,13 @@ export default function InventaireDetailPage() {
       <div className="sb-detail-actions">
         {estBrouillon ? (
           <>
-            <button className="sb-btn sb-btn-emerald" onClick={() => valider(false)} disabled={validating || nbComptes === 0}>
+            <button className="sb-btn sb-btn-primary" onClick={() => valider(false)} disabled={validating || nbComptes === 0}>
               <CheckCircle2 size={15} /> {validating ? t("achats.validationEnCours") : t("inventaire.validerInventaire")}
             </button>
-            <button className="sb-btn sb-btn-ghost" style={{ color: "var(--coral)" }} onClick={supprimerBrouillon}>
+            <button className="sb-btn sb-btn-ghost" onClick={() => setFicheOpen(true)}>
+              <Download size={15} /> {t("inventaire.telechargerFiche")}
+            </button>
+            <button className="sb-btn sb-btn-ghost sb-detail-actions-destructive" onClick={supprimerBrouillon}>
               <Trash2 size={15} /> {t("inventaire.supprimerBrouillon")}
             </button>
           </>
@@ -311,6 +307,8 @@ export default function InventaireDetailPage() {
             <Download size={15} /> {t("inventaire.telechargerRapport")}
           </button>
         )}
+      </div>
+      </aside>
       </div>
 
       {confirmStockModifie && (

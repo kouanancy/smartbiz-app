@@ -149,29 +149,27 @@ export default function DepensesPage() {
 
       <div className="sb-card" style={{ marginBottom: 16 }}>
         <div className="sb-section-title">{t("depenses.totalParCategorieTitle")}</div>
-        <div className="sb-table-scroll">
-          <table className="sb-table">
-            <thead>
-              <tr>
-                <th>{t("depenses.colCategorie")}</th>
-                <th style={{ textAlign: "right" }}>{t("depenses.colTotal")}</th>
+        <table className="sb-table sb-table-cards">
+          <thead>
+            <tr>
+              <th>{t("depenses.colCategorie")}</th>
+              <th style={{ textAlign: "right" }}>{t("depenses.colTotal")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {CATEGORIES.filter((c) => totauxCategorie[c]).map((c) => (
+              <tr key={c}>
+                <td data-label={t("depenses.colCategorie")}>{t(`depenses.categorie.${c}`)}</td>
+                <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("depenses.colTotal")}>{fmt(totauxCategorie[c])}</td>
               </tr>
-            </thead>
-            <tbody>
-              {CATEGORIES.filter((c) => totauxCategorie[c]).map((c) => (
-                <tr key={c}>
-                  <td>{t(`depenses.categorie.${c}`)}</td>
-                  <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(totauxCategorie[c])}</td>
-                </tr>
-              ))}
-              {CATEGORIES.every((c) => !totauxCategorie[c]) && (
-                <tr>
-                  <td colSpan={2} style={{ color: "var(--muted)", fontSize: 13 }}>{t("depenses.aucuneDepense")}</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+            ))}
+            {CATEGORIES.every((c) => !totauxCategorie[c]) && (
+              <tr>
+                <td colSpan={2} style={{ color: "var(--muted)", fontSize: 13 }}>{t("depenses.aucuneDepense")}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
 
       <div className="sb-card">
@@ -180,41 +178,39 @@ export default function DepensesPage() {
         ) : lignes.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("depenses.aucuneDepense")}</p>
         ) : (
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("depenses.colDate")}</th>
-                  <th>{t("depenses.colCategorie")}</th>
-                  <th>{t("depenses.colLibelle")}</th>
-                  <th>{t("depenses.colSource")}</th>
-                  <th style={{ textAlign: "right" }}>{t("depenses.colMontant")}</th>
-                  <th></th>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("depenses.colDate")}</th>
+                <th>{t("depenses.colCategorie")}</th>
+                <th>{t("depenses.colLibelle")}</th>
+                <th>{t("depenses.colSource")}</th>
+                <th style={{ textAlign: "right" }}>{t("depenses.colMontant")}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {lignes.map((d) => (
+                <tr key={d.id}>
+                  <td className="sb-mono" data-label={t("depenses.colDate")}>{new Date(d.date_depense).toLocaleDateString(dateLocale(business?.langue))}</td>
+                  <td data-label={t("depenses.colCategorie")}>{t(`depenses.categorie.${d.categorie}`)}</td>
+                  <td className="sb-nom-tronque" title={d.libelle} data-label={t("depenses.colLibelle")}>
+                    {d.libelle}
+                    {annulees.has(d.id) && <span className="sb-badge sb-badge-coral" style={{ marginLeft: 6, fontSize: 10 }}>{t("depenses.annuleeBadge")}</span>}
+                  </td>
+                  <td data-label={t("depenses.colSource")}>{d.source === "marge_reelle" ? t("depenses.sourceMarge") : t("depenses.sourceFonds")}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("depenses.colMontant")}>{fmt(d.montant)}</td>
+                  <td data-label="">
+                    {!annulees.has(d.id) && (
+                      <button className="sb-btn sb-btn-ghost" style={{ padding: "3px 6px" }} onClick={() => router.push(`/tresorerie/caisse/depenses/${d.id}/annuler`)}>
+                        <Undo2 size={12} /> {t("depenses.annuler")}
+                      </button>
+                    )}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {lignes.map((d) => (
-                  <tr key={d.id}>
-                    <td className="sb-mono">{new Date(d.date_depense).toLocaleDateString(dateLocale(business?.langue))}</td>
-                    <td>{t(`depenses.categorie.${d.categorie}`)}</td>
-                    <td className="sb-nom-tronque" title={d.libelle}>
-                      {d.libelle}
-                      {annulees.has(d.id) && <span className="sb-badge sb-badge-coral" style={{ marginLeft: 6, fontSize: 10 }}>{t("depenses.annuleeBadge")}</span>}
-                    </td>
-                    <td>{d.source === "marge_reelle" ? t("depenses.sourceMarge") : t("depenses.sourceFonds")}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(d.montant)}</td>
-                    <td>
-                      {!annulees.has(d.id) && (
-                        <button className="sb-btn sb-btn-ghost" style={{ padding: "3px 6px" }} onClick={() => router.push(`/tresorerie/caisse/depenses/${d.id}/annuler`)}>
-                          <Undo2 size={12} /> {t("depenses.annuler")}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         )}
         <Pagination page={page} totalPages={Math.ceil(totalCount / PAGE_SIZE)} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: Math.max(1, Math.ceil(totalCount / PAGE_SIZE)) })} />
       </div>
