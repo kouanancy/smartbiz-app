@@ -135,7 +135,7 @@ export default function CommercantDetailPage() {
   const estMoi = commercant.owner_id === moi.owner_id;
 
   return (
-    <div className="sb-page-detail">
+    <div className="sb-page-wide">
       <button className="sb-back-link" onClick={() => router.push("/admin")}>
         <ArrowLeft size={15} /> {t("admin.detailBackToList")}
       </button>
@@ -146,7 +146,8 @@ export default function CommercantDetailPage() {
         </div>
       )}
 
-      <div className="sb-card" style={{ maxWidth: 520 }}>
+      <div className="sb-split">
+      <div className="sb-card sb-split-col-1">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 }}>
           <div className="sb-section-title" style={{ fontSize: 18, margin: 0 }}>
             {commercant.name || t("common.defaultBusinessName")}
@@ -232,50 +233,53 @@ export default function CommercantDetailPage() {
               style={{ width: "100%", maxWidth: 480, borderRadius: 10, border: "1px solid var(--line)", cursor: "zoom-in" }}
             />
             <p style={{ fontSize: 11.5, color: "var(--text-faint)", margin: "6px 2px 0" }}>{t("admin.justificatifZoomHint")}</p>
-
-            <div className="sb-verification-actions">
-              <button className="sb-btn sb-btn-emerald sb-btn-verification" onClick={marquerPaye}>
-                <CheckCircle2 size={17} /> {t("admin.valider")}
-              </button>
-              <button
-                className="sb-btn sb-btn-verification"
-                style={{ background: "var(--coral)", color: "#fff" }}
-                onClick={() => router.push(`/admin/commercants/${commercant.id}/rejeter`)}
-              >
-                <XCircle size={17} /> {t("admin.rejeter")}
-              </button>
-            </div>
           </div>
         )}
+      </div>
 
-        <div className="sb-detail-actions">
-          {!commercant.is_admin && !paiementEnAttente && (
+      <aside className="sb-split-aside">
+      <div className="sb-detail-actions">
+        {paiementEnAttente && (
+          <>
             <button className="sb-btn sb-btn-emerald" onClick={marquerPaye}>
-              <CheckCircle2 size={15} /> {t("admin.marquerPaye")}
+              <CheckCircle2 size={15} /> {t("admin.valider")}
             </button>
-          )}
-          <button className="sb-btn sb-btn-ghost" onClick={toggleAdmin}>
-            {commercant.is_admin ? <ShieldOff size={15} /> : <ShieldCheck size={15} />}{" "}
-            {commercant.is_admin ? t("admin.retirerAdmin") : t("admin.donnerAdmin")}
-          </button>
-          <button className="sb-btn sb-btn-ghost" onClick={toggleModuleAchats}>
-            <Truck size={15} />{" "}
-            {commercant.module_achats_actif ? t("admin.desactiverModuleAchats") : t("admin.activerModuleAchats")}
-          </button>
-          <button className="sb-btn sb-btn-ghost" onClick={toggleModuleBoutique}>
-            <Globe size={15} />{" "}
-            {commercant.module_boutique_en_ligne_actif ? t("admin.desactiverModuleBoutique") : t("admin.activerModuleBoutique")}
-          </button>
-          {!estMoi && (
             <button
-              className="sb-btn"
-              style={{ background: "var(--coral)", color: "#fff" }}
-              onClick={() => router.push(`/admin/commercants/${commercant.id}/supprimer`)}
+              className="sb-btn sb-btn-ghost"
+              style={{ color: "var(--coral)" }}
+              onClick={() => router.push(`/admin/commercants/${commercant.id}/rejeter`)}
             >
-              <Trash2 size={15} /> {t("admin.supprimerDefinitivement")}
+              <XCircle size={15} /> {t("admin.rejeter")}
             </button>
-          )}
-        </div>
+          </>
+        )}
+        {!commercant.is_admin && !paiementEnAttente && (
+          <button className="sb-btn sb-btn-primary" onClick={marquerPaye}>
+            <CheckCircle2 size={15} /> {t("admin.marquerPaye")}
+          </button>
+        )}
+        <button className="sb-btn sb-btn-ghost" onClick={toggleAdmin}>
+          {commercant.is_admin ? <ShieldOff size={15} /> : <ShieldCheck size={15} />}{" "}
+          {commercant.is_admin ? t("admin.retirerAdmin") : t("admin.donnerAdmin")}
+        </button>
+        <button className="sb-btn sb-btn-ghost" onClick={toggleModuleAchats}>
+          <Truck size={15} />{" "}
+          {commercant.module_achats_actif ? t("admin.desactiverModuleAchats") : t("admin.activerModuleAchats")}
+        </button>
+        <button className="sb-btn sb-btn-ghost" onClick={toggleModuleBoutique}>
+          <Globe size={15} />{" "}
+          {commercant.module_boutique_en_ligne_actif ? t("admin.desactiverModuleBoutique") : t("admin.activerModuleBoutique")}
+        </button>
+        {!estMoi && (
+          <button
+            className="sb-btn sb-btn-ghost sb-detail-actions-destructive"
+            onClick={() => router.push(`/admin/commercants/${commercant.id}/supprimer`)}
+          >
+            <Trash2 size={15} /> {t("admin.supprimerDefinitivement")}
+          </button>
+        )}
+      </div>
+      </aside>
       </div>
 
       {zoomOpen && paiementEnAttente && (

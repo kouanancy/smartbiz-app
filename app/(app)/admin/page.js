@@ -357,48 +357,46 @@ export default function AdminPage() {
         <div className="sb-section-title" style={{ marginTop: 20 }}>
           {t("admin.revenus.tableTitle")}
         </div>
-        <div className="sb-table-scroll">
-          <table className="sb-table">
-            <thead>
+        <table className="sb-table sb-table-cards">
+          <thead>
+            <tr>
+              <th>{t("admin.revenus.colBoutique")}</th>
+              <th style={{ textAlign: "right" }}>{t("admin.revenus.colMontant")}</th>
+              <th style={{ cursor: "pointer" }} onClick={() => setTriDateAsc((s) => !s)}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  {t("admin.revenus.colDateValidation")} <ArrowUpDown size={12} />
+                </span>
+              </th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {paiementsTries.length === 0 ? (
               <tr>
-                <th>{t("admin.revenus.colBoutique")}</th>
-                <th style={{ textAlign: "right" }}>{t("admin.revenus.colMontant")}</th>
-                <th style={{ cursor: "pointer" }} onClick={() => setTriDateAsc((s) => !s)}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    {t("admin.revenus.colDateValidation")} <ArrowUpDown size={12} />
-                  </span>
-                </th>
-                <th></th>
+                <td colSpan={4} style={{ color: "var(--muted)" }}>
+                  {t("admin.revenus.aucunPaiement")}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {paiementsTries.length === 0 ? (
-                <tr>
-                  <td colSpan={4} style={{ color: "var(--muted)" }}>
-                    {t("admin.revenus.aucunPaiement")}
+            ) : (
+              paiementsTries.map((p) => (
+                <tr key={p.id}>
+                  <td className="sb-nom-tronque" data-label={t("admin.revenus.colBoutique")}>{nomBoutique(p.business_id)}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("admin.revenus.colMontant")}>{fmt(p.montant)}</td>
+                  <td data-label={t("admin.revenus.colDateValidation")}>{p.valide_at ? new Date(p.valide_at).toLocaleDateString(dateLocale(business?.langue)) : "—"}</td>
+                  <td data-label="">
+                    <button
+                      className="sb-btn sb-btn-ghost"
+                      style={{ padding: "4px 8px", color: "var(--coral)" }}
+                      onClick={() => supprimerPaiement(p)}
+                    >
+                      <Trash2 size={12} /> {t("admin.revenus.supprimer")}
+                    </button>
                   </td>
                 </tr>
-              ) : (
-                paiementsTries.map((p) => (
-                  <tr key={p.id}>
-                    <td className="sb-nom-tronque">{nomBoutique(p.business_id)}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(p.montant)}</td>
-                    <td>{p.valide_at ? new Date(p.valide_at).toLocaleDateString(dateLocale(business?.langue)) : "—"}</td>
-                    <td>
-                      <button
-                        className="sb-btn sb-btn-ghost"
-                        style={{ padding: "4px 8px", color: "var(--coral)" }}
-                        onClick={() => supprimerPaiement(p)}
-                      >
-                        <Trash2 size={12} /> {t("admin.revenus.supprimer")}
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
       <div className="sb-card" style={{ marginBottom: 16, maxWidth: 420 }}>
@@ -511,57 +509,55 @@ export default function AdminPage() {
           <div className="sb-section-title" style={{ marginBottom: 12 }}>
             {t("admin.title")}
           </div>
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("admin.colBoutique")}</th>
-                  <th>{t("admin.colEmail")}</th>
-                  <th>{t("admin.colStatut")}</th>
-                  <th>{t("admin.colExpiration")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {businesses.map((b) => {
-                  // La date d'expiration ne concerne jamais l'admin connecté
-                  // lui-même (accès permanent, quel que soit son abonnement) :
-                  // elle ne doit apparaître que pour les autres commerçants
-                  // listés, jamais comme information personnelle le concernant.
-                  const estMoi = b.owner_id === business.owner_id;
-                  return (
-                    <tr
-                      key={b.id}
-                      className="sb-row-clickable"
-                      onClick={() => router.push(`/admin/commercants/${b.id}`)}
-                      style={expireBientot(b) && !estMoi ? { background: "var(--amber-bg)" } : undefined}
-                    >
-                      <td className="sb-nom-tronque">{b.name || t("common.defaultBusinessName")}</td>
-                      <td className="sb-nom-tronque" style={{ color: "var(--muted)" }}>{b.email || "—"}</td>
-                      <td>
-                        <span className={`sb-badge ${STATUT_BADGE_CLASS[b.subscription_status] || "sb-badge-amber"}`}>
-                          {t(`common.subscriptionStatus.${b.subscription_status}`)}
-                        </span>
-                      </td>
-                      <td>
-                        {estMoi ? (
-                          <span style={{ color: "var(--text-faint)" }}>{t("admin.aucuneExpiration")}</span>
-                        ) : (
-                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <span>
-                              {b.subscription_expires_at
-                                ? new Date(b.subscription_expires_at).toLocaleDateString(dateLocale(business?.langue))
-                                : t("admin.aucuneExpiration")}
-                            </span>
-                            {expireBientot(b) && <span className="sb-badge sb-badge-amber">{t("admin.badgeExpireBientot")}</span>}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("admin.colBoutique")}</th>
+                <th>{t("admin.colEmail")}</th>
+                <th>{t("admin.colStatut")}</th>
+                <th>{t("admin.colExpiration")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {businesses.map((b) => {
+                // La date d'expiration ne concerne jamais l'admin connecté
+                // lui-même (accès permanent, quel que soit son abonnement) :
+                // elle ne doit apparaître que pour les autres commerçants
+                // listés, jamais comme information personnelle le concernant.
+                const estMoi = b.owner_id === business.owner_id;
+                return (
+                  <tr
+                    key={b.id}
+                    className="sb-row-clickable"
+                    onClick={() => router.push(`/admin/commercants/${b.id}`)}
+                    style={expireBientot(b) && !estMoi ? { background: "var(--amber-bg)" } : undefined}
+                  >
+                    <td className="sb-nom-tronque" data-label={t("admin.colBoutique")}>{b.name || t("common.defaultBusinessName")}</td>
+                    <td className="sb-nom-tronque" style={{ color: "var(--muted)" }} data-label={t("admin.colEmail")}>{b.email || "—"}</td>
+                    <td data-label={t("admin.colStatut")}>
+                      <span className={`sb-badge ${STATUT_BADGE_CLASS[b.subscription_status] || "sb-badge-amber"}`}>
+                        {t(`common.subscriptionStatus.${b.subscription_status}`)}
+                      </span>
+                    </td>
+                    <td data-label={t("admin.colExpiration")}>
+                      {estMoi ? (
+                        <span style={{ color: "var(--text-faint)" }}>{t("admin.aucuneExpiration")}</span>
+                      ) : (
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <span>
+                            {b.subscription_expires_at
+                              ? new Date(b.subscription_expires_at).toLocaleDateString(dateLocale(business?.langue))
+                              : t("admin.aucuneExpiration")}
+                          </span>
+                          {expireBientot(b) && <span className="sb-badge sb-badge-amber">{t("admin.badgeExpireBientot")}</span>}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 

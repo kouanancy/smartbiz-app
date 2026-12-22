@@ -258,30 +258,28 @@ export default function PaiementAbonnement({ business, plan }) {
           <div className="sb-section-title" style={{ fontSize: 13 }}>
             {t("paiement.historiqueTitle")}
           </div>
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("dashboard.colDate")}</th>
-                  <th style={{ textAlign: "right" }}>{t("paiement.colMontant")}</th>
-                  <th>{t("admin.colStatut")}</th>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("dashboard.colDate")}</th>
+                <th style={{ textAlign: "right" }}>{t("paiement.colMontant")}</th>
+                <th>{t("admin.colStatut")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {historique.map((p) => (
+                <tr key={p.id}>
+                  <td data-label={t("dashboard.colDate")}>{new Date(p.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("paiement.colMontant")}>{fmt(p.montant)}</td>
+                  <td data-label={t("admin.colStatut")}>
+                    <span className={`sb-badge ${STATUT_BADGE_CLASS[p.statut] || "sb-badge-amber"}`}>
+                      {t(`paiement.statut.${p.statut}`)}
+                    </span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {historique.map((p) => (
-                  <tr key={p.id}>
-                    <td>{new Date(p.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(p.montant)}</td>
-                    <td>
-                      <span className={`sb-badge ${STATUT_BADGE_CLASS[p.statut] || "sb-badge-amber"}`}>
-                        {t(`paiement.statut.${p.statut}`)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
