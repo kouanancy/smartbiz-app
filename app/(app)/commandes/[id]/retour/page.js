@@ -202,67 +202,65 @@ export default function RetourCommandePage() {
         <div className="sb-section-title" style={{ fontSize: 13 }}>
           {t("commandes.articlesTitle")}
         </div>
-        <div className="sb-table-scroll">
-          <table className="sb-table">
-            <thead>
-              <tr>
-                <th></th>
-                <th>{t("receipt.tableArticle")}</th>
-                <th style={{ textAlign: "right" }}>{t("receipt.tablePrixUnitaire")}</th>
-                <th style={{ textAlign: "center" }}>{t("commandes.colQte")}</th>
-                <th style={{ textAlign: "right" }}>{t("commandes.colSousTotal")}</th>
-                <th style={{ textAlign: "center" }}>{t("commandes.colDejaRetourne")}</th>
-                <th style={{ textAlign: "center" }}>{t("commandes.colRetournable")}</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {commande.commande_lignes.map((l) => {
-                const dejaRetourne = retourneParLigne[l.id] || 0;
-                const retournable = quantiteRetournable(l, retourneParLigne);
-                return (
-                  <tr key={l.id}>
-                    <td style={{ width: 44 }}>
-                      {l.articles?.image_url ? (
-                        <div className="sb-thumb-upload">
-                          <img src={l.articles.image_url} alt="" />
-                        </div>
-                      ) : null}
-                    </td>
-                    <td>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                        <span className="sb-nom-tronque" title={l.articles?.nom ?? ""} style={{ flex: 1, minWidth: 0 }}>
-                          {l.articles?.nom ? tronquerMilieuNom(l.articles.nom) : "—"}
-                        </span>
-                        {l.offert && (
-                          <span className="sb-badge sb-badge-amber" style={{ fontSize: 11, flexShrink: 0 }}>
-                            {t("receipt.cadeauOffertBadge")}
-                          </span>
-                        )}
+        <table className="sb-table sb-table-cards">
+          <thead>
+            <tr>
+              <th></th>
+              <th>{t("receipt.tableArticle")}</th>
+              <th style={{ textAlign: "right" }}>{t("receipt.tablePrixUnitaire")}</th>
+              <th style={{ textAlign: "center" }}>{t("commandes.colQte")}</th>
+              <th style={{ textAlign: "right" }}>{t("commandes.colSousTotal")}</th>
+              <th style={{ textAlign: "center" }}>{t("commandes.colDejaRetourne")}</th>
+              <th style={{ textAlign: "center" }}>{t("commandes.colRetournable")}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {commande.commande_lignes.map((l) => {
+              const dejaRetourne = retourneParLigne[l.id] || 0;
+              const retournable = quantiteRetournable(l, retourneParLigne);
+              return (
+                <tr key={l.id}>
+                  <td data-photo="">
+                    {l.articles?.image_url ? (
+                      <div className="sb-thumb-upload">
+                        <img src={l.articles.image_url} alt="" />
                       </div>
-                    </td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(l.prix_vente)}</td>
-                    <td className="sb-mono" style={{ textAlign: "center" }}>
-                      {l.quantite} {uniteLabel(l.articles?.unite)}
-                    </td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(l.prix_vente * l.quantite)}</td>
-                    <td className="sb-mono" style={{ textAlign: "center" }}>{l.offert ? "—" : dejaRetourne}</td>
-                    <td className="sb-mono" style={{ textAlign: "center" }}>{l.offert ? "—" : retournable}</td>
-                    <td>
-                      {l.offert ? null : retournable > 0 ? (
-                        <button className="sb-btn sb-btn-ghost" style={{ color: "var(--coral)", whiteSpace: "nowrap" }} onClick={() => ouvrirRetour(l)}>
-                          <RotateCcw size={13} /> {t("commandes.retour")}
-                        </button>
-                      ) : (
-                        <span className="sb-badge sb-badge-muted">{t("commandes.retourne")}</span>
+                    ) : null}
+                  </td>
+                  <td data-title="">
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <span className="sb-nom-tronque" title={l.articles?.nom ?? ""} style={{ flex: 1, minWidth: 0 }}>
+                        {l.articles?.nom ? tronquerMilieuNom(l.articles.nom) : "—"}
+                      </span>
+                      {l.offert && (
+                        <span className="sb-badge sb-badge-amber" style={{ fontSize: 11, flexShrink: 0 }}>
+                          {t("receipt.cadeauOffertBadge")}
+                        </span>
                       )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("receipt.tablePrixUnitaire")}>{fmt(l.prix_vente)}</td>
+                  <td className="sb-mono" style={{ textAlign: "center" }} data-label={t("commandes.colQte")}>
+                    {l.quantite} {uniteLabel(l.articles?.unite)}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colSousTotal")}>{fmt(l.prix_vente * l.quantite)}</td>
+                  <td className="sb-mono" style={{ textAlign: "center" }} data-label={t("commandes.colDejaRetourne")}>{l.offert ? "—" : dejaRetourne}</td>
+                  <td className="sb-mono" style={{ textAlign: "center" }} data-label={t("commandes.colRetournable")}>{l.offert ? "—" : retournable}</td>
+                  <td>
+                    {l.offert ? null : retournable > 0 ? (
+                      <button className="sb-btn sb-btn-ghost" style={{ color: "var(--coral)", whiteSpace: "nowrap" }} onClick={() => ouvrirRetour(l)}>
+                        <RotateCcw size={13} /> {t("commandes.retour")}
+                      </button>
+                    ) : (
+                      <span className="sb-badge sb-badge-muted">{t("commandes.retourne")}</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
       {quantiteModal && (

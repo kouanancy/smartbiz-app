@@ -1418,6 +1418,119 @@ select.sb-input option {
   .sb-table-cards td[data-label=""] {
     display: none;
   }
+
+  /* .sb-nom-tronque, posée directement sur un <td> (voir plus bas dans ce
+     fichier), repasse ce <td> en display: table-cell — même spécificité
+     que .sb-table-cards td { display: flex } ci-dessus, donc la règle la
+     plus bas dans la feuille l'emportait : une cellule à la fois tronquée
+     et à libellé (ex. une colonne "Catégorie") revenait en table-cell sur
+     téléphone, son ::before (le libellé) et son contenu s'affichant l'un
+     collé à l'autre au lieu d'une ligne libellé/valeur. Un sélecteur plus
+     spécifique (2 classes) la force en flex, seulement dans ce contexte.*/
+  .sb-table-cards td.sb-nom-tronque {
+    display: flex;
+  }
+
+  /* Ligne avec photo (ex. lignes d'articles d'une commande, fiche de
+     stock, inventaire) : le simple empilement libellé/valeur ci-dessus
+     masquerait la miniature (data-label="" l'aurait fait disparaître) —
+     grille à 2 colonnes à la place, photo à gauche sur toute la hauteur
+     (data-photo), contenu empilé à droite. data-title marque la cellule
+     "titre" (nom de l'article, sans libellé, en gras, tronqué sur 2
+     lignes) ; data-meta une ligne secondaire en texte simple (ex. "2 ×
+     1 500 FCFA"), sans libellé non plus ; data-value une valeur finale
+     alignée à droite (ex. sous-total). Toute autre cellule garde son
+     libellé (data-label) comme ci-dessus : chaque tableau choisit, par
+     cellule, le rôle qui lui convient plutôt qu'un seul gabarit imposé
+     à toutes les lignes avec photo. */
+  .sb-table-cards tr:has(> td[data-photo]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: start;
+  }
+  .sb-table-cards tr:has(> td[data-photo]) > td {
+    grid-column: 2;
+    width: auto;
+  }
+  .sb-table-cards tr:has(> td[data-photo]) > td[data-photo] {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    padding: 0;
+    align-self: start;
+  }
+  .sb-table-cards tr:has(> td[data-photo]) > td[data-title],
+  .sb-table-cards tr:has(> td[data-photo]) > td[data-meta],
+  .sb-table-cards tr:has(> td[data-photo]) > td[data-value] {
+    display: block;
+    text-align: left;
+  }
+  .sb-table-cards tr:has(> td[data-photo]) > td[data-title]::before,
+  .sb-table-cards tr:has(> td[data-photo]) > td[data-meta]::before,
+  .sb-table-cards tr:has(> td[data-photo]) > td[data-value]::before {
+    content: none;
+  }
+  .sb-table-cards tr:has(> td[data-photo]) > td[data-title] {
+    /* Toujours en première ligne de la colonne de contenu, quelle que
+       soit sa position réelle dans le DOM (souvent après data-photo et
+       parfois après d'autres colonnes, pour ne jamais réordonner les
+       cellules d'un tableau par ailleurs inchangé sur ordinateur) —
+       l'auto-placement de la grille saute cette rangée, déjà occupée,
+       pour les autres cellules qui n'ont pas de rangée explicite. */
+    grid-row: 1;
+    font-size: 13.5px;
+    font-weight: 600;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .sb-table-cards tr:has(> td[data-photo]) > td[data-meta] {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .sb-table-cards tr:has(> td[data-photo]) > td[data-value] {
+    text-align: right;
+    font-family: "IBM Plex Mono", monospace;
+    font-weight: 600;
+    font-size: 13.5px;
+  }
+}
+
+/* Miniature d'article pour les lignes mobiles dédiées du détail de
+   commande (voir plus loin, "Ligne d'article en carte" — pas dans un
+   <table>) : fond clair, coins arrondis, repli propre (icône) si
+   l'article n'a pas de photo. Volontairement distincte de
+   .sb-thumb-upload (zone de dépôt de fichier, 36px, bordure pointillée)
+   utilisée elle dans les tableaux desktop ET dans les cellules
+   data-photo des tableaux sb-table-cards (articles, inventaire,
+   retours) : ces derniers restent ainsi inchangés sur ordinateur.
+   .sb-article-photo-sm réduit la miniature (ex. cadeaux offerts, toujours
+   secondaires par rapport aux articles vendus). */
+.sb-article-photo {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--text-faint);
+}
+.sb-article-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sb-article-photo-sm {
+  width: 42px;
+  height: 42px;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1492,6 +1605,79 @@ select.sb-input option {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
+}
+
+/* Bascule générique tableau (ordinateur) / cartes (téléphone), pour tout
+   écran qui a besoin d'un rendu mobile structurellement différent du
+   tableau — pas seulement une transformation CSS du même contenu (voir
+   .sb-table-cards plus haut, qui suffit autrement) : ex. les lignes
+   d'une commande, où « 2 × 1 500 FCFA » tient sur une seule ligne de
+   texte simple sur téléphone, jamais deux colonnes de tableau séparées
+   comme sur ordinateur. */
+.sb-responsive-table-wrap {
+  display: block;
+}
+.sb-responsive-cards-wrap {
+  display: none;
+}
+@media (max-width: 680px) {
+  .sb-responsive-table-wrap {
+    display: none;
+  }
+  .sb-responsive-cards-wrap {
+    display: block;
+  }
+}
+
+/* Ligne d'article en carte (voir .sb-responsive-cards-wrap ci-dessus) :
+   miniature (.sb-article-photo) + titre/ligne secondaire à gauche,
+   valeur à droite — même esprit que .sb-order-row, pour un article
+   plutôt qu'un enregistrement de liste. */
+.sb-article-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 2px;
+}
+.sb-article-row + .sb-article-row {
+  border-top: 1px solid var(--line);
+}
+.sb-article-row-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sb-article-row-nom {
+  font-size: 13.5px;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sb-article-row-meta {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sb-article-row-right {
+  flex-shrink: 0;
+  text-align: right;
+}
+.sb-article-row-value {
+  font-family: "IBM Plex Mono", monospace;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.sb-article-row-value-sm {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1838,6 +2024,56 @@ select.sb-input option {
 }
 .sb-resume-total strong {
   font-size: 17px;
+}
+
+/* Fiche d'informations à l'écran (ex. carte "Livraison et paiement" du
+   détail d'une commande) : deux blocs label/valeur côte à côte sur
+   ordinateur — repris visuellement de .sb-receipt-print-info (document
+   imprimé), mais sous un nom et des couleurs propres (var(--muted)/
+   var(--line), pas les couleurs figées du papier) pour ne jamais changer
+   ce que produit l'impression en touchant à ceci, et pour rester lisible
+   en mode sombre, jamais garanti avec des couleurs imprimées en dur. En
+   dessous de 680px, une seule colonne et un simple filet entre les deux
+   blocs plutôt que chaque ligne soulignée en pointillés : à deux colonnes
+   aussi étroites qu'un téléphone, ces pointillés par ligne alourdissaient
+   la lecture plutôt que de l'aider. */
+.sb-info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.sb-info-grid-block h3 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+.sb-info-grid-block > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.sb-info-grid-block span {
+  color: var(--muted);
+}
+@media (max-width: 680px) {
+  .sb-info-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .sb-info-grid-block + .sb-info-grid-block {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .sb-info-grid-block > div {
+    border-bottom: none;
+    padding: 5px 0;
+  }
 }
 
 /* Pages de détail (Commandes/Articles/Clients) : lien de retour en haut,

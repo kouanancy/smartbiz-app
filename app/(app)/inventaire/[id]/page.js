@@ -214,7 +214,7 @@ export default function InventaireDetailPage() {
           <tbody>
             {lignesAffichees.map((l) => (
               <tr key={l.id}>
-                <td data-label="">
+                <td data-photo="">
                   {l.articles?.image_url ? (
                     <div className="sb-thumb-upload">
                       <img src={l.articles.image_url} alt="" />
@@ -222,7 +222,7 @@ export default function InventaireDetailPage() {
                   ) : null}
                 </td>
                 <td className="sb-mono" style={{ color: "var(--muted)" }} data-label={t("articles.colCode")}>{l.articles?.code}</td>
-                <td className="sb-nom-tronque" title={l.articles?.nom} data-label={t("inventaire.colArticle")}>
+                <td className="sb-nom-tronque" title={l.articles?.nom} data-title="">
                   {tronquerMilieuNom(l.articles?.nom || "")}
                   {l.quantite_comptee === null && (
                     <span className="sb-badge sb-badge-amber" style={{ marginLeft: 6, fontSize: 10 }}>{t("inventaire.nonCompteBadge")}</span>

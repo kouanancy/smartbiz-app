@@ -5420,6 +5420,90 @@ le choix livraison/récupération) ; le commerçant a demandé de ne rien
 changer sur ce point dans l'immédiat et d'y revenir plus tard. Nouvelle
 commande reste donc exactement comme à la fin du premier temps.
 
+### Correction (photos) : articles, cadeaux et retours sur téléphone
+
+La conversion des tableaux en cartes empilées sur téléphone
+(`.sb-table-cards`, voir « Mise en page commune ») masquait une
+information que ces cartes ne reproduisaient pas : `td[data-label=""]`
+(la règle utilisée pour les cellules sans libellé, dont les miniatures
+de photo) est tout simplement cachée sur téléphone — une miniature
+d'article disparaissait donc entièrement dès qu'un tableau passait en
+cartes, sans qu'aucun écran n'y échappe.
+
+**Détail d'une commande, articles et cadeaux offerts** : sur téléphone,
+une ligne par article remplace les quatre lignes libellé/valeur
+précédentes — miniature (50px pour les articles vendus, 42px pour les
+cadeaux, icône de repli si l'article n'a pas de photo), nom tronqué sur
+deux lignes au maximum, puis « quantité × prix unitaire » (coût de
+revient pour un cadeau, avec la pastille « Offert ») sur une ligne, et
+le sous-total aligné à droite. Le tableau reste strictement inchangé
+sur ordinateur — deux rendus distincts du même contenu
+(`.sb-responsive-table-wrap` / `.sb-responsive-cards-wrap` dans
+`app/globals.css`), togglés par largeur d'écran plutôt qu'une
+transformation CSS du même balisage, puisque « quantité × prix
+unitaire » fusionné sur une seule ligne n'existe nulle part dans le
+tableau ordinateur (colonnes séparées).
+
+**Règle générale appliquée partout ailleurs** : plutôt que de dupliquer
+le rendu mobile sur chaque écran, une nouvelle variante de
+`.sb-table-cards` (sélecteur `:has()`, cellules marquées
+`data-photo`/`data-title`/`data-meta`/`data-value`) passe la ligne en
+grille à 2 colonnes sur téléphone — la photo à gauche sur toute la
+hauteur de la ligne, le nom en titre (toujours en première position,
+`grid-row: 1`, quelle que soit sa place réelle dans le tableau), et les
+champs restants en lignes libellé/valeur compactes comme avant,
+désormais sans jamais perdre la photo. Appliqué à la fiche de stock
+(`articles`), aux lignes d'un inventaire (`inventaire/[id]`), et au
+formulaire de retour (`commandes/[id]/retour`, qui utilisait encore
+l'ancien défilement horizontal `.sb-table-scroll` — converti au passage
+à `.sb-table-cards`, sans aucun changement de logique de retour). Ces
+trois écrans gardent leur miniature existante (`.sb-thumb-upload`,
+36px, bordure pointillée) — ni sa taille ni son style ne changent,
+ordinateur comme téléphone : seule sa disparition sur téléphone est
+corrigée. `.sb-article-photo` (50/42px, sans bordure) reste réservée au
+rendu mobile dédié des articles et cadeaux du détail d'une commande
+ci-dessus, demandé avec cette taille précise — une première version de
+cette correction l'avait étendue par erreur aux tableaux desktop
+d'`articles` et `inventaire/[id]`, repérée en vérification visuelle et
+corrigée avant de livrer.
+
+Une deuxième anomalie, antérieure à cette correction mais plus visible
+depuis que les photos réapparaissent à côté : une cellule combinant
+`data-label` et la classe `.sb-nom-tronque` (ex. la colonne
+« Catégorie ») affichait son libellé collé à sa valeur sur téléphone,
+deux règles CSS de même spécificité se disputant l'affichage de la
+cellule. Réglé par une règle légèrement plus spécifique, seulement sur
+téléphone, sans toucher à l'usage de `.sb-nom-tronque` ailleurs
+(fiche détaillée, documents imprimés).
+
+**Écrans audités, hors cause** : les lignes des commandes fournisseurs
+et des réceptions (`achats/commandes/[id]`, `achats/[id]`) n'ont jamais
+affiché de photo dans leur tableau — rien n'y a donc été ajouté, pour
+ne pas élargir la demande (restaurer, pas enrichir). Le catalogue
+imprimable utilise sa propre grille de fiches avec photo, jamais
+`.sb-table-cards` — non concerné. Les deux tableaux (« articles
+ajoutés », « cadeaux offerts ») et le récapitulatif de Nouvelle commande
+ont également été vérifiés : le récapitulatif affichait déjà une photo
+par ligne (bloc `.sb-recap-ligne`, non concerné par la conversion en
+cartes) ; les deux tableaux de saisie, eux, n'ont jamais affiché de
+photo — également hors cause. Dans ces deux tableaux, le bouton de
+suppression d'une ligne (`data-label=""`, donc caché sur téléphone, comme
+l'étaient les miniatures ailleurs) reste un point séparé, non corrigé
+ici faute d'avoir été signalé dans cette demande.
+
+**Carte « Livraison et paiement »** (détail d'une commande) : nouvelle
+classe dédiée à l'écran (`.sb-info-grid`/`.sb-info-grid-block`, dans
+`app/globals.css`), copiée visuellement de `.sb-receipt-print-info`
+(utilisée par le document imprimé, `components/Receipt.js`) mais sous
+un nom distinct et des couleurs liées au thème (`var(--muted)`,
+`var(--line)`, plutôt que les couleurs figées du papier) — l'impression
+reste donc identique, et l'écran suit désormais le mode sombre, jamais
+garanti avec des couleurs imprimées en dur. Sur téléphone, une seule
+colonne (au lieu de deux colonnes étroites) et un simple filet entre les
+deux blocs (client / livraison-paiement) plutôt qu'un pointillé sous
+chaque ligne, cumulé à chaque ligne de deux blocs très resserrés —
+ordinateur inchangé.
+
 ## Logo Doka (marque de la plateforme)
 
 Différent du logo de boutique (personnalisable par chaque commerçant dans
