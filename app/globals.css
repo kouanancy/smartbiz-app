@@ -428,11 +428,13 @@ a {
 /*  fournisseur/réception, ou le résumé de Nouvelle commande) — chaque  */
 /*  carte du volet garde son espacement propre (déjà en marginBottom),  */
 /*  seul le groupe entier défile fixe, jamais chaque carte séparément   */
-/*  (qui se chevaucheraient sinon en sticky indépendants). Le DOM garde */
-/*  toujours son ordre d'origine (voir .sb-split-col-1 après un         */
-/*  .sb-split-aside dans le JSX) : l'auto-placement CSS Grid range      */
-/*  chaque grid-column indépendamment de cet entrelacement, testé avec  */
-/*  Playwright avant d'adopter cette approche.                          */
+/*  (qui se chevaucheraient sinon en sticky indépendants). grid-row: 1  */
+/*  épingle explicitement ce volet à la première rangée de la grille,   */
+/*  quelle que soit sa position dans le DOM (plus besoin de l'entrelacer */
+/*  tôt parmi les cartes .sb-split-col-1 : une page peut désormais le    */
+/*  placer en tout dernier dans le JSX — par ex. pour qu'un récapitulatif */
+/*  apparaisse en dernier sur téléphone — sans perdre son épinglage en   */
+/*  haut sur ordinateur, où seule la colonne 2 compte pour son rang).    */
 .sb-split {
   display: block;
 }
@@ -451,6 +453,7 @@ a {
   }
   .sb-split-aside {
     grid-column: 2;
+    grid-row: 1;
     position: sticky;
     top: 20px;
   }
@@ -1414,6 +1417,177 @@ select.sb-input option {
   }
   .sb-table-cards td[data-label=""] {
     display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Liste compacte en lignes (ex. liste des commandes) : un tableau     */
+/*  classique au-delà de 680px (colonnes, jamais de défilement          */
+/*  horizontal avec ce nombre réduit de colonnes) ; en dessous, une      */
+/*  ligne par enregistrement avec un bloc à gauche (identifiant, nom,   */
+/*  date) et un bloc à droite (montant, pastille) plutôt que des cartes  */
+/*  détaillées champ par champ — deux marquages distincts rendus par le */
+/*  composant (table .sb-order-table-wrap / lignes .sb-order-list),      */
+/*  seul l'un des deux visible selon la largeur. */
+.sb-order-table-wrap {
+  display: block;
+}
+.sb-order-list {
+  display: none;
+}
+@media (max-width: 680px) {
+  .sb-order-table-wrap {
+    display: none;
+  }
+  .sb-order-list {
+    display: block;
+  }
+}
+.sb-order-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 2px;
+  cursor: pointer;
+}
+.sb-order-row + .sb-order-row {
+  border-top: 1px solid var(--line);
+}
+.sb-order-row-left {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sb-order-row-numero {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-order-row-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-order-row-right {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.sb-order-row-montant {
+  font-family: "IBM Plex Mono", monospace;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.sb-order-row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Bouton « Actions » + menu déroulant (ex. détail d'une commande) :   */
+/*  un seul bouton remplace la pile de boutons d'action. En dessous de   */
+/*  1024px (bascule de .sb-split en bloc simple, voir plus haut), la     */
+/*  barre devient fixe en bas de l'écran — le bouton y est donc toujours */
+/*  collé au bas de la fenêtre, le menu ne peut s'ouvrir que vers le      */
+/*  haut (bottom: 100%) ; la page qui l'utilise doit réserver l'espace   */
+/*  correspondant en bas (.sb-page-with-actions-bar) pour que le dernier */
+/*  contenu ne se retrouve jamais caché derrière. À partir de 1024px, le */
+/*  bouton reste normalement dans le volet sticky à droite (jamais fixe  */
+/*  à l'écran) : son menu s'ouvre alors vers le BAS (top: 100%) plutôt   */
+/*  que vers le haut — sinon, un volet sticky court (peu de contenu      */
+/*  au-dessus du bouton) pousserait un menu à plusieurs choix hors de    */
+/*  l'écran par le haut, sans aucun moyen de faire défiler jusqu'à ses    */
+/*  premiers choix (constaté par une vérification visuelle avant         */
+/*  d'adopter cette double règle). */
+.sb-actions-menu {
+  position: relative;
+}
+.sb-actions-menu-trigger {
+  width: 100%;
+  justify-content: center;
+}
+.sb-actions-menu-dropdown {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  z-index: 45;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+@media (min-width: 1024px) {
+  .sb-actions-menu-dropdown {
+    bottom: auto;
+    top: calc(100% + 8px);
+  }
+}
+.sb-actions-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 11px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.sb-actions-menu-item:hover,
+.sb-actions-menu-item:focus-visible {
+  background: var(--paper);
+  outline: none;
+}
+.sb-actions-menu-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.sb-actions-menu-item-destructive {
+  color: var(--coral);
+  margin-top: 5px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 7px 7px;
+  padding-top: 12px;
+}
+.sb-actions-bar {
+  margin-top: 4px;
+}
+@media (max-width: 1023px) {
+  .sb-actions-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    margin-top: 0;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+  }
+  .sb-page-with-actions-bar {
+    padding-bottom: 76px;
   }
 }
 

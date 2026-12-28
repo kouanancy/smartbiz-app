@@ -1,8 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Ban, Banknote, MessageCircle, MessageSquare, Percent, Pencil, Printer, RotateCcw, TruckIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  Ban,
+  Banknote,
+  ChevronDown,
+  ChevronUp,
+  MessageCircle,
+  MessageSquare,
+  Percent,
+  Pencil,
+  Printer,
+  RotateCcw,
+  TruckIcon,
+} from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, dateLocale, tronquerMilieuNom } from "@/lib/format";
@@ -21,15 +34,14 @@ const STATUT_BADGE_CLASS = {
 const COMMANDE_SELECT =
   "*, clients(nom, telephone, adresse, email), commande_lignes(id, article_id, quantite, prix_vente, prix_achat, frais_annexes, offert, articles(nom, unite, image_url)), commande_acomptes(id, montant, mode_paiement, date_versement, statut, rembourse_le, created_at), retours(id, numero, created_at, montant, mode_remboursement, retour_lignes(commande_ligne_id, article_id, quantite, montant, articles(nom)))";
 
-// totalAcompteVerse()/resteAPayerArticles() viennent désormais de
-// lib/commandeRemise.js (remise comprise) — un seul calcul partagé avec
-// app/(app)/commandes/[id]/acompte/page.js, Nouvelle commande et le reçu,
-// jamais dupliqué sous une autre forme.
+// totalAcompteVerse()/resteAPayerArticles() viennent de lib/commandeRemise.js
+// (remise comprise) — un seul calcul partagé avec app/(app)/commandes/[id]/
+// acompte/page.js, Nouvelle commande et le reçu, jamais dupliqué.
 
 // Mode de paiement repris pour l'acompte final de "Solder la commande" (qui
 // n'en demande pas la saisie) : celui du dernier acompte déjà versé sur
-// cette commande — il y en a toujours au moins un, ce bouton n'apparaissant
-// que si aUnAcompte (voir le rendu plus bas).
+// cette commande — il y en a toujours au moins un pour que ce choix du menu
+// apparaisse (voir reserveeNonSoldee plus bas).
 function dernierModeAcompte(commande) {
   const verses = (commande.commande_acomptes || [])
     .filter((a) => a.statut === "verse")
@@ -51,6 +63,35 @@ export default function CommandeDetailPage() {
 
   const [solderSaving, setSolderSaving] = useState(false);
   const [solderError, setSolderError] = useState("");
+
+  // Menu « Actions » : un seul bouton remplace la pile de boutons
+  // d'action (voir .sb-actions-menu/.sb-actions-bar dans globals.css).
+  // actionEnCours protège contre le double clic sur une action qui
+  // écrit en base (marquer livrée, solder, annuler) — la navigation
+  // (Modifier, Confirmation, WhatsApp...) n'a pas besoin de cette garde.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [actionEnCours, setActionEnCours] = useState(false);
+  const menuRef = useRef(null);
+  const triggerRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onPointerDown(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
+    }
+    function onKeyDown(e) {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
 
   async function chargerCommande() {
     const { data } = await supabase
@@ -119,8 +160,8 @@ export default function CommandeDetailPage() {
     // Une commande avec au moins un acompte versé ne peut être livrée que
     // soldée (commande.solde, mis à jour uniquement par solderCommande()
     // ci-dessous — jamais déduit du reste à payer en direct) — ce contrôle
-    // existe déjà via le bouton désactivé plus bas (voir le rendu), répété
-    // ici en garde-fou direct.
+    // existe déjà via la disponibilité du choix dans le menu (voir
+    // reserveeNonSoldee plus bas), répété ici en garde-fou direct.
     if (totalAcompteVerse(commande) > 0 && !commande.solde) {
       window.alert(t("commandes.livraisonBloqueeAcompte", { montant: fmt(resteAPayerArticles(commande)) }));
       return;
@@ -154,7 +195,7 @@ export default function CommandeDetailPage() {
         return upd ? { ...a, stock: upd.nouveauStock } : a;
       })
     );
-    chargerCommande();
+    await chargerCommande();
   }
 
   async function annulerCommande() {
@@ -165,16 +206,13 @@ export default function CommandeDetailPage() {
       window.alert(t("commandes.annulerError", { message: error.message }));
       return;
     }
-    chargerCommande();
+    await chargerCommande();
   }
 
   // Encaisse le reste à payer en une seule action, sans saisie de montant
   // ni de mode de paiement (reprend celui du dernier acompte déjà versé,
   // voir dernierModeAcompte ci-dessus) : enregistre un dernier acompte pour
-  // le reste exact (sauf s'il est déjà à 0 — plusieurs acomptes peuvent
-  // avoir déjà tout couvert sans que la commande ait été explicitement
-  // soldée), puis marque la commande soldée. Aucun bouton "Encaisser le
-  // solde" séparé : un seul geste, "Solder la commande".
+  // le reste exact (sauf s'il est déjà à 0), puis marque la commande soldée.
   async function solderCommande() {
     setSolderError("");
     setSolderSaving(true);
@@ -199,6 +237,18 @@ export default function CommandeDetailPage() {
     }
   }
 
+  // Protection contre le double clic (demandée pour le menu Actions) :
+  // une seule exécution à la fois pour les actions qui écrivent en base.
+  async function withGuard(fn) {
+    if (actionEnCours) return;
+    setActionEnCours(true);
+    try {
+      await fn();
+    } finally {
+      setActionEnCours(false);
+    }
+  }
+
   if (commande === undefined) return <p className="sb-sub">{t("common.loading")}</p>;
 
   if (commande === null) {
@@ -220,32 +270,76 @@ export default function CommandeDetailPage() {
   const totalAcompte = totalAcompteVerse(commande);
   const resteAPayer = resteAPayerArticles(commande);
   const aUnAcompte = totalAcompte > 0;
-  // Persisté (commandes.solde), jamais déduit du reste à payer en direct :
-  // une commande n'est soldée qu'après un clic explicite sur "Solder la
-  // commande" (solderCommande() plus haut), même si des acomptes successifs
-  // ont déjà couvert tout le total par ailleurs.
   const soldee = commande.solde === true;
-  // "Ces commandes sont gérées depuis l'admin du site et restent en
-  // lecture seule dans Doka" — même garde côté base (voir
-  // verrouiller_commande_boutique_en_ligne()/verrouiller_commande_ligne_
-  // boutique_en_ligne() dans supabase-boutique-en-ligne-migration.sql) :
-  // les boutons d'action ci-dessous sont masqués en miroir de ce que la
-  // base refuserait de toute façon.
   const estBoutiqueEnLigne = commande.source === "boutique_en_ligne";
 
-  // Un seul calcul partagé avec le formulaire de retour (lib/retours.js) :
-  // quantité déjà retournée par ligne, puis statut global de la commande
-  // ('aucun' | 'partiel' | 'total') et présence d'au moins un article
-  // encore retournable, qui conditionne à elle seule l'affichage du
-  // bouton Retour ci-dessous.
   const retours = commande.retours || [];
   const retourneParLigne = quantiteRetourneeParLigne(retours);
   const statutRetour = statutRetourCommande(commande, retourneParLigne);
   const auMoinsUnRetournable = commande.commande_lignes.some((l) => quantiteRetournable(l, retourneParLigne) > 0);
   const livree = commande.statut === "livree";
 
+  // Une commande réservée (acompte versé, non encore soldée) a un menu
+  // différent d'une commande simplement en attente : "Marquer livrée"
+  // n'y figure pas (bloqué tant que le solde n'est pas réglé), remplacé
+  // par "Ajouter un acompte"/"Solder la commande". Une fois soldée, elle
+  // redevient une commande en attente ordinaire malgré le badge
+  // "Réservée" toujours affiché dans l'en-tête (historique du versement).
+  const reserveeNonSoldee = enAttente && aUnAcompte && !soldee;
+
+  const lignesVendues = commande.commande_lignes.filter((l) => !l.offert);
+  const lignesOffertes = commande.commande_lignes.filter((l) => l.offert);
+
+  // Construction du menu Actions : un seul bouton, une liste ordonnée
+  // selon le statut (action principale en premier, Annuler séparée et en
+  // rouge, en bas). "Modifier la commande", "Ajouter/modifier une
+  // remise" et "Ajouter/modifier un commentaire" rejoignent ce menu pour
+  // toute commande en attente (réservée ou non) — ces trois actions
+  // restaient sinon sans aucun point d'entrée dans la nouvelle page.
+  const menuItems = [];
+  if (!estBoutiqueEnLigne) {
+    if (enAttente && !reserveeNonSoldee) {
+      menuItems.push({ key: "livree", label: t("commandes.livre"), icon: TruckIcon, onClick: () => withGuard(marquerLivree) });
+    }
+    if (reserveeNonSoldee) {
+      menuItems.push({ key: "acompte", label: t("commandes.ajouterAcompte"), icon: Banknote, onClick: () => router.push(`/commandes/${commande.id}/acompte`) });
+      menuItems.push({
+        key: "solder",
+        label: solderSaving ? t("commandes.saving") : t("commandes.solderCommande"),
+        icon: Banknote,
+        onClick: () => withGuard(solderCommande),
+        disabled: solderSaving,
+      });
+    }
+    if (enAttente) {
+      menuItems.push({ key: "modifier", label: t("commandes.modifier"), icon: Pencil, onClick: () => router.push(`/commandes/${commande.id}/modifier`) });
+      menuItems.push({
+        key: "remise",
+        label: commande.remise_montant > 0 ? t("commandes.modifierRemise") : t("commandes.ajouterRemise"),
+        icon: Percent,
+        onClick: () => router.push(`/commandes/${commande.id}/remise`),
+      });
+      menuItems.push({
+        key: "commentaire",
+        label: commande.commentaire ? t("commandes.modifierCommentaire") : t("commandes.ajouterCommentaire"),
+        icon: MessageSquare,
+        onClick: () => router.push(`/commandes/${commande.id}/commentaire`),
+      });
+    }
+  }
+  if (livree && !estBoutiqueEnLigne && auMoinsUnRetournable) {
+    menuItems.push({ key: "retour", label: t("commandes.retour"), icon: RotateCcw, onClick: () => router.push(`/commandes/${commande.id}/retour`) });
+  }
+  menuItems.push({ key: "confirmation", label: t("commandes.confirmation"), icon: Printer, onClick: reprint });
+  if (commande.statut !== "annulee") {
+    menuItems.push({ key: "whatsapp", label: t("receipt.whatsappBtn"), icon: MessageCircle, onClick: reprint });
+  }
+  if (enAttente && !estBoutiqueEnLigne) {
+    menuItems.push({ key: "annuler", label: t("commandes.annuler"), icon: Ban, onClick: () => withGuard(annulerCommande), destructive: true });
+  }
+
   return (
-    <div className="sb-page-wide">
+    <div className="sb-page-wide sb-page-with-actions-bar">
       <button className="sb-back-link" onClick={() => router.push("/commandes")}>
         <ArrowLeft size={15} /> {t("commandes.detailBackToList")}
       </button>
@@ -253,7 +347,9 @@ export default function CommandeDetailPage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10, marginBottom: 18 }}>
         <div>
           <h1 className="sb-h1 sb-mono">{commande.numero}</h1>
-          <p className="sb-sub">{new Date(commande.created_at).toLocaleDateString(dateLocale(business?.langue))}</p>
+          <p className="sb-sub">
+            {commande.clients?.nom ?? "—"} · {new Date(commande.created_at).toLocaleDateString(dateLocale(business?.langue))}
+          </p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           {estBoutiqueEnLigne && (
@@ -288,6 +384,100 @@ export default function CommandeDetailPage() {
       )}
 
       <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
+        <div className="sb-section-title" style={{ fontSize: 13 }}>
+          {t("commandes.articlesTitle")}
+        </div>
+        <table className="sb-table sb-table-cards">
+          <thead>
+            <tr>
+              <th></th>
+              <th>{t("receipt.tableArticle")}</th>
+              <th style={{ textAlign: "right" }}>{t("receipt.tablePrixUnitaire")}</th>
+              <th style={{ textAlign: "center" }}>{t("commandes.colQte")}</th>
+              <th style={{ textAlign: "right" }}>{t("commandes.colSousTotal")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lignesVendues.map((l) => (
+              <tr key={l.id}>
+                <td data-label="" style={{ width: 44 }}>
+                  {l.articles?.image_url ? (
+                    <div className="sb-thumb-upload">
+                      <img src={l.articles.image_url} alt="" />
+                    </div>
+                  ) : null}
+                </td>
+                <td data-label={t("receipt.tableArticle")} className="sb-nom-tronque" title={l.articles?.nom ?? ""}>
+                  {l.articles?.nom ? tronquerMilieuNom(l.articles.nom) : "—"}
+                </td>
+                <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("receipt.tablePrixUnitaire")}>
+                  {fmt(l.prix_vente)}
+                </td>
+                <td className="sb-mono" style={{ textAlign: "center" }} data-label={t("commandes.colQte")}>
+                  {l.quantite} {uniteLabel(l.articles?.unite)}
+                </td>
+                <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colSousTotal")}>
+                  {fmt(l.prix_vente * l.quantite)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Cadeaux offerts — toujours une carte séparée du tableau des
+          articles vendus (jamais un simple badge en ligne) : aucun prix
+          ni sous-total facturé, seul le coût de revient intéresse ici
+          (déjà retiré de la marge réelle dans commande.marge, calculé
+          côté base). */}
+      {lignesOffertes.length > 0 && (
+        <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
+          <div className="sb-section-title" style={{ fontSize: 13 }}>
+            {t("commandes.cadeauxOffertsTitle")}
+          </div>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th></th>
+                <th>{t("receipt.tableArticle")}</th>
+                <th style={{ textAlign: "center" }}>{t("commandes.colQte")}</th>
+                <th style={{ textAlign: "right" }}>{t("commandes.colCoutRevient")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lignesOffertes.map((l) => (
+                <tr key={l.id}>
+                  <td data-label="" style={{ width: 44 }}>
+                    {l.articles?.image_url ? (
+                      <div className="sb-thumb-upload">
+                        <img src={l.articles.image_url} alt="" />
+                      </div>
+                    ) : null}
+                  </td>
+                  <td data-label={t("receipt.tableArticle")} className="sb-nom-tronque" title={l.articles?.nom ?? ""}>
+                    {l.articles?.nom ? tronquerMilieuNom(l.articles.nom) : "—"}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "center" }} data-label={t("commandes.colQte")}>
+                    {l.quantite} {uniteLabel(l.articles?.unite)}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colCoutRevient")}>
+                    {fmt((l.prix_achat + (l.frais_annexes || 0)) * l.quantite)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Livraison et paiement : coordonnées du client, mode de livraison
+          et de paiement, puis l'historique des acomptes en simple liste
+          de consultation (aucun bouton ici — "Ajouter un acompte"/
+          "Solder la commande" vivent dans le menu Actions). */}
+      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
+        <div className="sb-section-title" style={{ fontSize: 13 }}>
+          {t("commandes.livraisonPaiementTitle")}
+        </div>
         <div className="sb-receipt-print-info">
           <div className="sb-receipt-print-info-block">
             <h3>{t("receipt.printClient")}</h3>
@@ -326,255 +516,113 @@ export default function CommandeDetailPage() {
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Le récapitulatif + volet d'actions est placé ici, entrelacé entre
-          deux cartes sb-split-col-1 (voir le commentaire sur .sb-split dans
-          globals.css) : l'auto-placement CSS Grid range chaque colonne
-          indépendamment de l'ordre du DOM, donc le reste de la colonne 1
-          (articles, commentaire, acomptes, retours) continue de s'afficher
-          dans son ordre naturel malgré ce déplacement — seul l'alignement
-          de ce volet sticky avec le haut de la page en dépend. */}
-      <aside className="sb-split-aside">
-      <div className="sb-card" style={{ marginBottom: 16 }}>
-        <div className="sb-section-title" style={{ fontSize: 13 }}>{t("commandes.recapTitle")}</div>
-        <ResumeCommandeTotaux
-          t={t}
-          fmt={fmt}
-          totalArticles={commande.ca}
-          fraisLivraison={commande.livraison_frais || 0}
-          dejaPaye={commande.paye_totalite}
-          margeReelle={commande.marge}
-          remiseMontant={commande.remise_montant || 0}
-          remiseType={commande.remise_type}
-          remiseValeur={commande.remise_valeur}
-        />
-      </div>
-
-      {/* Toutes les actions regroupées ici, juste sous le récapitulatif —
-          aucune cachée dans une carte d'historique. Un bouton non
-          applicable au statut est masqué, jamais seulement grisé (seule
-          exception : "Livré" reste visible mais désactivé, avec son
-          message d'explication juste en dessous, quand un reste à payer
-          bloque la livraison — "Solder la commande" apparaît alors juste
-          à côté pour lever ce blocage). "Annuler" reste séparé
-          visuellement, plus discret, en bas. */}
-      <div className="sb-detail-actions">
-        {enAttente && !commande.paye_totalite && !soldee && !estBoutiqueEnLigne && (
-          <button className="sb-btn sb-btn-ghost" onClick={() => router.push(`/commandes/${commande.id}/acompte`)}>
-            <Banknote size={15} /> {t("commandes.ajouterAcompte")}
-          </button>
-        )}
-        {enAttente && !estBoutiqueEnLigne && (
-          <button className="sb-btn sb-btn-ghost" onClick={() => router.push(`/commandes/${commande.id}/remise`)}>
-            <Percent size={15} /> {commande.remise_montant > 0 ? t("commandes.modifierRemise") : t("commandes.ajouterRemise")}
-          </button>
-        )}
-        {enAttente && !estBoutiqueEnLigne && (
-          <button className="sb-btn sb-btn-ghost" onClick={() => router.push(`/commandes/${commande.id}/commentaire`)}>
-            <MessageSquare size={15} /> {commande.commentaire ? t("commandes.modifierCommentaire") : t("commandes.ajouterCommentaire")}
-          </button>
-        )}
-        {enAttente && !estBoutiqueEnLigne && (
-          <button className="sb-btn sb-btn-ghost" onClick={() => router.push(`/commandes/${commande.id}/modifier`)}>
-            <Pencil size={15} /> {t("commandes.modifier")}
-          </button>
-        )}
-        {enAttente && aUnAcompte && !soldee && !estBoutiqueEnLigne && (
-          <button className="sb-btn sb-btn-ghost" onClick={solderCommande} disabled={solderSaving}>
-            <Banknote size={15} /> {solderSaving ? t("commandes.saving") : t("commandes.solderCommande")}
-          </button>
-        )}
-        {enAttente && !estBoutiqueEnLigne && (
-          <button className="sb-btn sb-btn-primary" onClick={marquerLivree} disabled={aUnAcompte && !soldee}>
-            <TruckIcon size={15} /> {t("commandes.livre")}
-          </button>
-        )}
-        {enAttente && aUnAcompte && !soldee && (
-          <p style={{ width: "100%", fontSize: 12.5, color: "var(--coral)", margin: 0 }}>
-            {t("commandes.livraisonBloqueeAcompte", { montant: fmt(resteAPayer) })}
-          </p>
-        )}
-        {/* Jamais affiché avec Livré ci-dessus (une commande est soit en
-            attente, soit déjà livrée) — seulement pour une commande livrée
-            qui a encore au moins un article retournable (lib/retours.js).
-            En lecture seule pour une commande boutique en ligne, comme
-            Livré/Modifier/Annuler : son remboursement éventuel se
-            coordonne depuis le site. */}
-        {livree && !estBoutiqueEnLigne && auMoinsUnRetournable && (
-          <button className="sb-btn sb-btn-ghost" onClick={() => router.push(`/commandes/${commande.id}/retour`)}>
-            <RotateCcw size={15} /> {t("commandes.retour")}
-          </button>
-        )}
-        <button className="sb-btn sb-btn-ghost" onClick={reprint}>
-          <Printer size={15} /> {t("commandes.confirmation")}
-        </button>
-        <button className="sb-btn sb-btn-ghost" onClick={reprint}>
-          <MessageCircle size={15} /> {t("receipt.whatsappBtn")}
-        </button>
-        {solderError && <p style={{ width: "100%", fontSize: 12, color: "var(--coral)", margin: 0 }}>{solderError}</p>}
-        {enAttente && !estBoutiqueEnLigne && (
-          <button className="sb-btn sb-btn-ghost sb-detail-actions-destructive" onClick={annulerCommande}>
-            <Ban size={15} /> {t("commandes.annuler")}
-          </button>
-        )}
-      </div>
-      </aside>
-
-      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
-        <div className="sb-section-title" style={{ fontSize: 13 }}>
-          {t("commandes.articlesTitle")}
-        </div>
-        <table className="sb-table sb-table-cards">
-          <thead>
-            <tr>
-              <th></th>
-              <th>{t("receipt.tableArticle")}</th>
-              <th style={{ textAlign: "right" }}>{t("receipt.tablePrixUnitaire")}</th>
-              <th style={{ textAlign: "center" }}>{t("commandes.colQte")}</th>
-              <th style={{ textAlign: "right" }}>{t("commandes.colSousTotal")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {commande.commande_lignes.map((l) => (
-              <tr key={l.id}>
-                <td data-label="" style={{ width: 44 }}>
-                  {l.articles?.image_url ? (
-                    <div className="sb-thumb-upload">
-                      <img src={l.articles.image_url} alt="" />
-                    </div>
-                  ) : null}
-                </td>
-                <td data-label={t("receipt.tableArticle")}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <span className="sb-nom-tronque" title={l.articles?.nom ?? ""} style={{ flex: 1, minWidth: 0 }}>
-                      {l.articles?.nom ? tronquerMilieuNom(l.articles.nom) : "—"}
-                    </span>
-                    {l.offert && (
-                      <span className="sb-badge sb-badge-amber" style={{ fontSize: 11, flexShrink: 0 }}>
-                        🎁 {t("receipt.cadeauOffertBadge")}
-                      </span>
-                    )}
-                  </div>
-                </td>
-                <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("receipt.tablePrixUnitaire")}>
-                  {fmt(l.prix_vente)}
-                </td>
-                <td className="sb-mono" style={{ textAlign: "center" }} data-label={t("commandes.colQte")}>
-                  {l.quantite} {uniteLabel(l.articles?.unite)}
-                </td>
-                <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colSousTotal")}>
-                  {fmt(l.prix_vente * l.quantite)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Commentaire — note interne (voir supabase-commande-commentaire-
-          migration.sql), toujours affichée en texte brut (jamais interprété
-          comme du HTML, même échappement par défaut de React que partout
-          ailleurs dans l'app) avec ses retours à la ligne conservés
-          (white-space: pre-wrap). Le badge indique sa visibilité sur la
-          confirmation, jamais son contenu propre (déjà affiché juste
-          au-dessus). Le bouton d'édition vit désormais dans le volet
-          d'actions à droite (aucune action dans une carte d'historique) ;
-          les commandes boutique en ligne n'en ont de toute façon aucun,
-          en pratique pas de commentaire possible (verrouillées en écriture
-          par trg_verrouiller_commande_boutique_en_ligne). */}
-      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
-        <div className="sb-section-title" style={{ fontSize: 13 }}>
-          {t("commandes.commentaireTitle")}
-        </div>
-        {commande.commentaire ? (
-          <>
-            <p style={{ fontSize: 13, whiteSpace: "pre-wrap", margin: "0 0 10px" }}>{commande.commentaire}</p>
-            <span className={`sb-badge ${commande.commentaire_visible ? "sb-badge-emerald" : "sb-badge-muted"}`} style={{ fontSize: 11 }}>
-              {commande.commentaire_visible ? t("commandes.commentaireVisibleBadge") : t("commandes.commentaireNonVisibleBadge")}
-            </span>
-          </>
-        ) : (
-          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandes.aucunCommentaire")}</p>
-        )}
-      </div>
-
-      {/* Acomptes — liste de consultation uniquement, sans aucun bouton
-          d'action (voir plus haut) : "Ajouter un acompte" et "Solder la
-          commande" vivent désormais dans le volet d'actions à droite,
-          juste sous le récapitulatif. Le reste à payer reste affiché ici,
-          purement informatif (pas un bouton), au plus près du détail des
-          versements qui l'explique. */}
-      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
-        <div className="sb-section-title" style={{ fontSize: 13 }}>
-          {t("commandes.acomptesTitle")}
-        </div>
-
-        {commande.paye_totalite ? (
-          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandes.payeTotaliteAucunAcompte")}</p>
-        ) : acomptes.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandes.aucunAcompte")}</p>
-        ) : (
-          <table className="sb-table sb-table-cards" style={{ marginBottom: 14 }}>
-            <thead>
-              <tr>
-                <th>{t("commandes.colAcompteDate")}</th>
-                <th style={{ textAlign: "right" }}>{t("commandes.colAcompteMontant")}</th>
-                <th>{t("commandes.colAcompteMode")}</th>
-                <th>{t("commandes.colAcompteStatut")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {acomptes.map((a) => (
-                <tr key={a.id}>
-                  <td data-label={t("commandes.colAcompteDate")}>{new Date(a.date_versement).toLocaleDateString(dateLocale(business?.langue))}</td>
-                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colAcompteMontant")}>
-                    {fmt(a.montant)}
-                  </td>
-                  <td data-label={t("commandes.colAcompteMode")}>{a.mode_paiement === "especes" ? t("commandes.especes") : t("commandes.mobileMoney")}</td>
-                  <td data-label={t("commandes.colAcompteStatut")}>
-                    <span className={`sb-badge ${a.statut === "verse" ? "sb-badge-emerald" : "sb-badge-coral"}`}>
-                      {a.statut === "verse" ? t("commandes.acompteStatutVerse") : t("commandes.acompteStatutRembourse")}
-                    </span>
-                    {a.statut === "rembourse" && a.rembourse_le && (
-                      <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 3 }}>
-                        {t("commandes.acompteRembourseLe", { date: new Date(a.rembourse_le).toLocaleDateString(dateLocale(business?.langue)) })}
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-
-        {aUnAcompte && (
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              fontWeight: 700,
-              fontSize: 14,
-              paddingTop: 10,
-              borderTop: "1px dashed var(--line)",
-              flexWrap: "wrap",
-              gap: 10,
-            }}
-          >
-            <span>{t("commandes.resteAPayerLabel")}</span>
-            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <strong className="sb-mono" style={{ color: soldee ? "var(--emerald)" : "var(--coral)" }}>
-                {fmt(resteAPayer)}
-              </strong>
-              {soldee && (
-                <span className="sb-badge sb-badge-emerald" style={{ fontSize: 10.5 }}>
-                  {t("commandes.commandeSoldee")}
-                </span>
-              )}
-            </span>
+        <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
+          <div className="sb-section-title" style={{ fontSize: 12.5 }}>
+            {t("commandes.acomptesTitle")}
           </div>
+          {commande.paye_totalite ? (
+            <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandes.payeTotaliteAucunAcompte")}</p>
+          ) : acomptes.length === 0 ? (
+            <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandes.aucunAcompte")}</p>
+          ) : (
+            <table className="sb-table sb-table-cards" style={{ marginBottom: 14 }}>
+              <thead>
+                <tr>
+                  <th>{t("commandes.colAcompteDate")}</th>
+                  <th style={{ textAlign: "right" }}>{t("commandes.colAcompteMontant")}</th>
+                  <th>{t("commandes.colAcompteMode")}</th>
+                  <th>{t("commandes.colAcompteStatut")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {acomptes.map((a) => (
+                  <tr key={a.id}>
+                    <td data-label={t("commandes.colAcompteDate")}>{new Date(a.date_versement).toLocaleDateString(dateLocale(business?.langue))}</td>
+                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colAcompteMontant")}>
+                      {fmt(a.montant)}
+                    </td>
+                    <td data-label={t("commandes.colAcompteMode")}>{a.mode_paiement === "especes" ? t("commandes.especes") : t("commandes.mobileMoney")}</td>
+                    <td data-label={t("commandes.colAcompteStatut")}>
+                      <span className={`sb-badge ${a.statut === "verse" ? "sb-badge-emerald" : "sb-badge-coral"}`}>
+                        {a.statut === "verse" ? t("commandes.acompteStatutVerse") : t("commandes.acompteStatutRembourse")}
+                      </span>
+                      {a.statut === "rembourse" && a.rembourse_le && (
+                        <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 3 }}>
+                          {t("commandes.acompteRembourseLe", { date: new Date(a.rembourse_le).toLocaleDateString(dateLocale(business?.langue)) })}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {aUnAcompte && (
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                fontWeight: 700,
+                fontSize: 14,
+                paddingTop: 10,
+                borderTop: "1px dashed var(--line)",
+                flexWrap: "wrap",
+                gap: 10,
+              }}
+            >
+              <span>{t("commandes.resteAPayerLabel")}</span>
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <strong className="sb-mono" style={{ color: soldee ? "var(--emerald)" : "var(--coral)" }}>
+                  {fmt(resteAPayer)}
+                </strong>
+                {soldee && (
+                  <span className="sb-badge sb-badge-emerald" style={{ fontSize: 10.5 }}>
+                    {t("commandes.commandeSoldee")}
+                  </span>
+                )}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Remise et commentaire : deux sous-parties d'une même carte,
+          jamais de carte dans une carte — un simple filet les sépare. */}
+      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
+        <div className="sb-section-title" style={{ fontSize: 13 }}>
+          {t("commandes.remiseTitle")}
+        </div>
+        {commande.remise_montant > 0 ? (
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+            <span style={{ color: "var(--muted)" }}>
+              {commande.remise_type === "pourcentage"
+                ? t("commandes.remiseLabelPourcentage", { valeur: commande.remise_valeur })
+                : t("commandes.remiseLabel")}
+            </span>
+            <strong className="sb-mono" style={{ color: "var(--coral)" }}>− {fmt(commande.remise_montant)}</strong>
+          </div>
+        ) : (
+          <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>{t("commandes.aucuneRemise")}</p>
         )}
+
+        <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
+          <div className="sb-section-title" style={{ fontSize: 12.5 }}>
+            {t("commandes.commentaireTitle")}
+          </div>
+          {commande.commentaire ? (
+            <>
+              <p style={{ fontSize: 13, whiteSpace: "pre-wrap", margin: "0 0 10px" }}>{commande.commentaire}</p>
+              <span className={`sb-badge ${commande.commentaire_visible ? "sb-badge-emerald" : "sb-badge-muted"}`} style={{ fontSize: 11 }}>
+                {commande.commentaire_visible ? t("commandes.commentaireVisibleBadge") : t("commandes.commentaireNonVisibleBadge")}
+              </span>
+            </>
+          ) : (
+            <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>{t("commandes.aucunCommentaire")}</p>
+          )}
+        </div>
       </div>
 
       {retours.length > 0 && (
@@ -612,6 +660,64 @@ export default function CommandeDetailPage() {
           </table>
         </div>
       )}
+
+      {/* Récapitulatif + Actions, en dernier dans le DOM : grid-row: 1
+          sur .sb-split-aside (voir globals.css) l'épingle malgré tout en
+          haut de la colonne droite sur ordinateur, tandis que sur
+          téléphone/tablette il apparaît ici, bien après les articles —
+          le bouton Actions, lui, devient une barre fixe en bas d'écran
+          (voir .sb-actions-bar), indépendante de cet ordre. */}
+      <aside className="sb-split-aside">
+        <div className="sb-card" style={{ marginBottom: 16 }}>
+          <div className="sb-section-title" style={{ fontSize: 13 }}>{t("commandes.recapTitle")}</div>
+          <ResumeCommandeTotaux
+            t={t}
+            fmt={fmt}
+            totalArticles={commande.ca}
+            fraisLivraison={commande.livraison_frais || 0}
+            dejaPaye={commande.paye_totalite}
+            margeReelle={commande.marge}
+            remiseMontant={commande.remise_montant || 0}
+            remiseType={commande.remise_type}
+            remiseValeur={commande.remise_valeur}
+          />
+        </div>
+
+        {solderError && <p style={{ fontSize: 12, color: "var(--coral)", margin: "0 0 12px" }}>{solderError}</p>}
+
+        <div className="sb-actions-bar">
+          <div className="sb-actions-menu" ref={menuRef}>
+            <button
+              ref={triggerRef}
+              className="sb-btn sb-btn-primary sb-actions-menu-trigger"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              disabled={actionEnCours}
+            >
+              {menuOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />} {t("commandes.actionsBtn")}
+            </button>
+            {menuOpen && (
+              <div className="sb-actions-menu-dropdown" role="menu">
+                {menuItems.map((item) => (
+                  <button
+                    key={item.key}
+                    role="menuitem"
+                    className={`sb-actions-menu-item${item.destructive ? " sb-actions-menu-item-destructive" : ""}`}
+                    disabled={item.disabled}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      item.onClick();
+                    }}
+                  >
+                    <item.icon size={15} /> {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </aside>
 
       </div>
 
