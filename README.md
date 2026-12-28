@@ -5300,9 +5300,9 @@ n'est jamais coupée), mais se transforme en cartes empilées (une par
 ligne, libellé : valeur) en dessous de 680px plutôt que de forcer un
 défilement latéral sur téléphone — y compris un éventuel pied de
 tableau (ligne de total). Appliquée à la quasi-totalité des tableaux de
-l'application depuis le deuxième temps de cette passe (voir plus bas) ;
-seuls le tableau de bord, le catalogue, les paramètres, l'administration,
-l'abonnement et l'aide (troisième temps) ne l'ont pas encore.
+l'application : il ne reste plus, à dessein, que deux sous-pages de
+modification d'une commande client (lignes et retour), hors du
+périmètre des trois temps de cette passe.
 
 **Deuxième temps : stock, articles, achats, réceptions, inventaire,
 Caisse, Trésorerie.**
@@ -5337,6 +5337,27 @@ présents (commandes fournisseurs, fournisseurs, articles) ; les filtres
 de catégorie ou de période, qui ne sont pas des statuts, restent des
 pastilles comme avant. Tous les tableaux de ces écrans passent en cartes
 empilées sur téléphone.
+
+**Troisième temps (dernier) : tableau de bord, catalogue, paramètres,
+administration, abonnement, aide.** Catalogue, Paramètres, Changer de
+formule et Aide suivaient déjà les règles communes (une carte par
+réglage, un bouton principal par tâche, aucun tableau à filtrer) : aucun
+changement nécessaire sur ces quatre écrans.
+
+**Fiche commerçant (administration)** : passait en une seule colonne
+étroite avec les actions mélangées à la fiche d'information ; passe
+elle aussi en deux colonnes — informations et justificatif de paiement
+à gauche, toutes les actions regroupées à droite (Valider/Marquer payé
+en premier si un justificatif attend, puis Rejeter, les bascules de
+rôle/modules, Supprimer définitivement séparé et discret en bas).
+
+**Tableau de bord, Administration (page générale), Statistiques,
+historique des paiements d'abonnement** : seuls les tableaux
+passent en cartes empilées sur téléphone — ces écrans n'avaient pas
+d'action à regrouper ni de colonne à réorganiser.
+
+Avec ce troisième temps, la classe `sb-table-cards` couvre désormais la
+quasi-totalité des tableaux de l'application (voir l'exception ci-dessus).
 
 ## Logo Doka (marque de la plateforme)
 

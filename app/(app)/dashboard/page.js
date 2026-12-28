@@ -267,28 +267,26 @@ export default function DashboardPage() {
           {dernieresCommandes.length === 0 ? (
             <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("dashboard.aucuneCommande")}</p>
           ) : (
-            <div className="sb-table-scroll">
-              <table className="sb-table">
-                <thead>
-                  <tr>
-                    <th>{t("dashboard.colNumero")}</th>
-                    <th>{t("dashboard.colCliente")}</th>
-                    <th>{t("dashboard.colDate")}</th>
-                    <th style={{ textAlign: "right" }}>{t("dashboard.colCa")}</th>
+            <table className="sb-table sb-table-cards">
+              <thead>
+                <tr>
+                  <th>{t("dashboard.colNumero")}</th>
+                  <th>{t("dashboard.colCliente")}</th>
+                  <th>{t("dashboard.colDate")}</th>
+                  <th style={{ textAlign: "right" }}>{t("dashboard.colCa")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dernieresCommandes.map((c) => (
+                  <tr key={c.id}>
+                    <td className="sb-mono" data-label={t("dashboard.colNumero")}>{c.numero}</td>
+                    <td className="sb-nom-tronque" data-label={t("dashboard.colCliente")}>{c.clients?.nom ?? "—"}</td>
+                    <td style={{ color: "var(--muted)" }} data-label={t("dashboard.colDate")}>{new Date(c.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
+                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("dashboard.colCa")}>{fmt(c.ca)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {dernieresCommandes.map((c) => (
-                    <tr key={c.id}>
-                      <td className="sb-mono">{c.numero}</td>
-                      <td className="sb-nom-tronque">{c.clients?.nom ?? "—"}</td>
-                      <td style={{ color: "var(--muted)" }}>{new Date(c.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
-                      <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(c.ca)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           )}
           <Link href="/commandes" className="sb-btn sb-btn-ghost" style={{ marginTop: 14 }}>
             {t("dashboard.voirCommandes")} <ChevronRight size={14} />

@@ -91,26 +91,24 @@ export default function StatistiquesPage() {
         {classement.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("statistiques.aucuneVente")}</p>
         ) : (
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("statistiques.colRang")}</th>
-                  <th>{t("statistiques.colArticle")}</th>
-                  <th style={{ textAlign: "right" }}>{t("statistiques.colQuantite")}</th>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("statistiques.colRang")}</th>
+                <th>{t("statistiques.colArticle")}</th>
+                <th style={{ textAlign: "right" }}>{t("statistiques.colQuantite")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {classement.map(([nom, quantite], i) => (
+                <tr key={nom}>
+                  <td className="sb-mono" data-label={t("statistiques.colRang")}>{i + 1}</td>
+                  <td className="sb-nom-tronque" title={nom} data-label={t("statistiques.colArticle")}>{tronquerMilieuNom(nom)}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("statistiques.colQuantite")}>{quantite}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {classement.map(([nom, quantite], i) => (
-                  <tr key={nom}>
-                    <td className="sb-mono">{i + 1}</td>
-                    <td className="sb-nom-tronque" title={nom}>{tronquerMilieuNom(nom)}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }}>{quantite}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
     </div>

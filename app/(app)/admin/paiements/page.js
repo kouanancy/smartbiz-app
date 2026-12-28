@@ -75,34 +75,32 @@ export default function PaiementsEnAttentePage() {
         <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("admin.aucunPaiementEnAttente")}</p>
       ) : (
         <div className="sb-card">
-          <div className="sb-table-scroll">
-            <table className="sb-table">
-              <thead>
-                <tr>
-                  <th>{t("admin.colBoutique")}</th>
-                  <th>{t("admin.colFormule")}</th>
-                  <th style={{ textAlign: "right" }}>{t("paiement.colMontant")}</th>
-                  <th>{t("admin.colDateSoumission")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paiements.map((p) => {
-                  const jours = Math.floor((maintenant - new Date(p.created_at)) / (1000 * 60 * 60 * 24));
-                  return (
-                    <tr key={p.id} className="sb-row-clickable" onClick={() => router.push(`/admin/commercants/${p.business_id}`)}>
-                      <td className="sb-nom-tronque">{nomBoutique(p.business_id)}</td>
-                      <td>{t(`common.plans.${formuleBoutique(p.business_id)}.nom`)}</td>
-                      <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(p.montant)}</td>
-                      <td>
-                        {new Date(p.created_at).toLocaleDateString(dateLocale(business?.langue))}{" "}
-                        <span style={{ color: "var(--text-faint)", fontSize: 12 }}>({t("admin.depuisNJours", { n: jours })})</span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("admin.colBoutique")}</th>
+                <th>{t("admin.colFormule")}</th>
+                <th style={{ textAlign: "right" }}>{t("paiement.colMontant")}</th>
+                <th>{t("admin.colDateSoumission")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paiements.map((p) => {
+                const jours = Math.floor((maintenant - new Date(p.created_at)) / (1000 * 60 * 60 * 24));
+                return (
+                  <tr key={p.id} className="sb-row-clickable" onClick={() => router.push(`/admin/commercants/${p.business_id}`)}>
+                    <td className="sb-nom-tronque" data-label={t("admin.colBoutique")}>{nomBoutique(p.business_id)}</td>
+                    <td data-label={t("admin.colFormule")}>{t(`common.plans.${formuleBoutique(p.business_id)}.nom`)}</td>
+                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("paiement.colMontant")}>{fmt(p.montant)}</td>
+                    <td data-label={t("admin.colDateSoumission")}>
+                      {new Date(p.created_at).toLocaleDateString(dateLocale(business?.langue))}{" "}
+                      <span style={{ color: "var(--text-faint)", fontSize: 12 }}>({t("admin.depuisNJours", { n: jours })})</span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
