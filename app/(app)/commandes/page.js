@@ -246,56 +246,108 @@ export default function CommandesPage() {
         {commandes.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandes.aucuneCommande")}</p>
         ) : (
-          <table className="sb-table sb-table-cards">
-            <thead>
-              <tr>
-                <th>{t("dashboard.colNumero")}</th>
-                <th>{t("dashboard.colDate")}</th>
-                <th>{t("commandes.colCliente")}</th>
-                <th>{t("commandes.colStatut")}</th>
-                <th style={{ textAlign: "right" }}>{t("commandes.colCa")}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            {/* Tableau classique (≥681px) et liste de lignes compactes
+                (≤680px, voir .sb-order-list/.sb-order-row dans
+                globals.css) : deux marquages du même tableau de données,
+                un seul visible à la fois selon la largeur — jamais de
+                défilement horizontal ni de carte détaillée par champ sur
+                téléphone, juste une ligne par commande (numéro, client,
+                date à gauche ; montant et pastille à droite). */}
+            <div className="sb-order-table-wrap">
+              <table className="sb-table">
+                <thead>
+                  <tr>
+                    <th>{t("dashboard.colNumero")}</th>
+                    <th>{t("dashboard.colDate")}</th>
+                    <th>{t("commandes.colCliente")}</th>
+                    <th>{t("commandes.colStatut")}</th>
+                    <th style={{ textAlign: "right" }}>{t("commandes.colCa")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {commandes.map((c) => {
+                    const statutRetour = statutRetourCommande(c, quantiteRetourneeParLigne(c.retours));
+                    const caNet = c.ca - (c.remise_montant || 0);
+                    return (
+                      <tr
+                        key={c.id}
+                        className="sb-row-clickable"
+                        onClick={() => router.push(`/commandes/${c.id}`)}
+                        style={c.statut === "annulee" ? { opacity: 0.55 } : undefined}
+                      >
+                        <td className="sb-mono">{c.numero}</td>
+                        <td>{new Date(c.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
+                        <td className="sb-nom-tronque">
+                          {c.clients?.nom ?? "—"}
+                          {c.source === "boutique_en_ligne" && (
+                            <span className="sb-badge sb-badge-muted" style={{ marginLeft: 6, fontSize: 10.5 }}>
+                              {t("commandes.badgeBoutiqueEnLigne", { reference: c.reference_externe })}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            <span className={`sb-badge ${STATUT_BADGE_CLASS[c.statut] || "sb-badge-amber"}`}>
+                              {t(`common.commandeStatut.${c.statut}`) || c.statut}
+                            </span>
+                            {c.statut === "en_attente" && (c.commande_acomptes || []).some((a) => a.statut === "verse") && (
+                              <span className="sb-badge sb-badge-muted">{t("commandes.reservee")}</span>
+                            )}
+                            {statutRetour !== "aucun" && (
+                              <span className="sb-badge sb-badge-coral">{t(`commandes.retourStatut.${statutRetour}`)}</span>
+                            )}
+                          </span>
+                        </td>
+                        <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(caNet)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="sb-order-list">
               {commandes.map((c) => {
                 const statutRetour = statutRetourCommande(c, quantiteRetourneeParLigne(c.retours));
                 const caNet = c.ca - (c.remise_montant || 0);
                 return (
-                  <tr
+                  <div
                     key={c.id}
-                    className="sb-row-clickable"
+                    className="sb-order-row"
                     onClick={() => router.push(`/commandes/${c.id}`)}
                     style={c.statut === "annulee" ? { opacity: 0.55 } : undefined}
                   >
-                    <td className="sb-mono" data-label={t("dashboard.colNumero")}>{c.numero}</td>
-                    <td data-label={t("dashboard.colDate")}>{new Date(c.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
-                    <td className="sb-nom-tronque" data-label={t("commandes.colCliente")}>
-                      {c.clients?.nom ?? "—"}
-                      {c.source === "boutique_en_ligne" && (
-                        <span className="sb-badge sb-badge-muted" style={{ marginLeft: 6, fontSize: 10.5 }}>
-                          {t("commandes.badgeBoutiqueEnLigne", { reference: c.reference_externe })}
-                        </span>
-                      )}
-                    </td>
-                    <td data-label={t("commandes.colStatut")}>
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                        <span className={`sb-badge ${STATUT_BADGE_CLASS[c.statut] || "sb-badge-amber"}`}>
+                    <div className="sb-order-row-left">
+                      <span className="sb-order-row-numero">{c.numero}</span>
+                      <span className="sb-order-row-meta">
+                        {c.clients?.nom ?? "—"}
+                        {" · "}
+                        {new Date(c.created_at).toLocaleDateString(dateLocale(business?.langue))}
+                      </span>
+                    </div>
+                    <div className="sb-order-row-right">
+                      <span className="sb-order-row-montant">{fmt(caNet)}</span>
+                      <span className="sb-order-row-badges">
+                        <span className={`sb-badge ${STATUT_BADGE_CLASS[c.statut] || "sb-badge-amber"}`} style={{ fontSize: 10.5 }}>
                           {t(`common.commandeStatut.${c.statut}`) || c.statut}
                         </span>
                         {c.statut === "en_attente" && (c.commande_acomptes || []).some((a) => a.statut === "verse") && (
-                          <span className="sb-badge sb-badge-muted">{t("commandes.reservee")}</span>
+                          <span className="sb-badge sb-badge-muted" style={{ fontSize: 10.5 }}>{t("commandes.reservee")}</span>
                         )}
                         {statutRetour !== "aucun" && (
-                          <span className="sb-badge sb-badge-coral">{t(`commandes.retourStatut.${statutRetour}`)}</span>
+                          <span className="sb-badge sb-badge-coral" style={{ fontSize: 10.5 }}>{t(`commandes.retourStatut.${statutRetour}`)}</span>
+                        )}
+                        {c.source === "boutique_en_ligne" && (
+                          <span className="sb-badge sb-badge-muted" style={{ fontSize: 10.5 }}>{t("commandes.badgeBoutiqueEnLigneCourt")}</span>
                         )}
                       </span>
-                    </td>
-                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colCa")}>{fmt(caNet)}</td>
-                  </tr>
+                    </div>
+                  </div>
                 );
               })}
-            </tbody>
-          </table>
+            </div>
+          </>
         )}
         <Pagination page={page} totalPages={totalPages} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: totalPages })} />
       </div>

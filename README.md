@@ -5359,6 +5359,67 @@ d'action à regrouper ni de colonne à réorganiser.
 Avec ce troisième temps, la classe `sb-table-cards` couvre désormais la
 quasi-totalité des tableaux de l'application (voir l'exception ci-dessus).
 
+### Correction (commandes clients) : lignes compactes et menu « Actions »
+
+Retour en arrière partiel sur la liste et le détail d'une commande
+client (premier temps ci-dessus), à la suite d'un retour direct sur ces
+deux écrans précis — le reste de la passe de cohérence (clients,
+Nouvelle commande, achats, administration...) n'est pas concerné.
+
+**Liste des commandes** : les cartes de quatre lignes par commande sur
+téléphone disparaissent, remplacées par une ligne compacte par
+commande — numéro (police à chasse fixe), client et date à gauche ;
+montant et pastille de statut à droite — séparées par un simple filet,
+dans un seul conteneur, sans défilement horizontal. Sur ordinateur, un
+tableau classique (comme avant la refonte) plutôt que des cartes. La
+recherche par client, le filtre de statut en menu déroulant, le filtre
+Boutique en ligne, l'export Excel, l'indicateur des commandes en
+attente et la pagination restent inchangés.
+
+**Détail d'une commande** : nouvel ordre sur téléphone — en-tête
+(retour, numéro, statut, client, date), articles, puis cadeaux offerts
+dans leur propre tableau (jamais un badge au milieu des articles
+vendus), livraison et paiement (acomptes en simple liste de
+consultation), remise et commentaire, retours, et enfin le
+récapitulatif, sans aucun bouton entre lui et les articles. Toutes les
+actions rejoignent un unique bouton « Actions », qui ouvre un menu
+déroulant juste au-dessus de lui : fixé en bas de l'écran sur téléphone
+et tablette, dans le volet fixe à droite sur ordinateur (`grid-row: 1`
+sur `.sb-split-aside`, voir `app/globals.css`, permet désormais de
+placer ce volet n'importe où dans le DOM — y compris tout à la fin,
+pour que le récapitulatif ferme la page sur téléphone — sans perdre son
+épinglage en haut sur ordinateur). Le contenu du menu dépend du statut :
+- *En attente de livraison* : Marquer livrée, Modifier la commande,
+  Ajouter/modifier une remise, Ajouter/modifier un commentaire, Voir la
+  confirmation, Envoyer sur WhatsApp, puis Annuler la commande (rouge,
+  séparée en bas).
+- *Réservée* (acompte versé, non soldée) : Ajouter un acompte, Solder
+  la commande, puis les mêmes choix que ci-dessus (Modifier, remise,
+  commentaire, confirmation, WhatsApp, Annuler).
+- *Livrée* : Retour (si un article est encore retournable), Voir la
+  confirmation, Envoyer sur WhatsApp.
+- *Annulée* : Voir la confirmation uniquement.
+
+« Ajouter/modifier une remise » et « Ajouter/modifier un commentaire »
+ne figuraient pas dans la liste demandée pour ces menus ; ils y restent
+néanmoins (pour les deux statuts « en attente ») afin de ne retirer
+aucun accès à ces deux fonctionnalités existantes, faute d'un autre
+chemin proposé vers elles — un choix assumé, à confirmer. Le menu se
+ferme en touchant en dehors ou avec Échap (qui rend le focus au
+bouton), chaque choix reste un bouton standard donc accessible au
+clavier, et une action qui écrit en base (Marquer livrée, Solder,
+Annuler) est protégée contre le double clic le temps de son
+exécution.
+
+**Non traité pour l'instant, à la demande expresse du commerçant** :
+regrouper l'acompte dans la carte « Paiement » de Nouvelle commande.
+Un point du message restait ambigu (le mode de règlement décrit,
+« Paiement à la livraison ou Récupération en boutique », mélange deux
+champs aujourd'hui distincts et indépendants — le mode de paiement et
+le choix livraison/récupération) ; le commerçant a demandé de ne rien
+changer sur ce point dans l'immédiat et d'y revenir plus tard. Nouvelle
+commande reste donc exactement comme à la fin du premier temps.
+
 ## Logo Doka (marque de la plateforme)
 
 Différent du logo de boutique (personnalisable par chaque commerçant dans
