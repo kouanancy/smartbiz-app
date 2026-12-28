@@ -8,6 +8,7 @@ import {
   Banknote,
   ChevronDown,
   ChevronUp,
+  Image as ImageIcon,
   MessageCircle,
   MessageSquare,
   Percent,
@@ -387,42 +388,71 @@ export default function CommandeDetailPage() {
         <div className="sb-section-title" style={{ fontSize: 13 }}>
           {t("commandes.articlesTitle")}
         </div>
-        <table className="sb-table sb-table-cards">
-          <thead>
-            <tr>
-              <th></th>
-              <th>{t("receipt.tableArticle")}</th>
-              <th style={{ textAlign: "right" }}>{t("receipt.tablePrixUnitaire")}</th>
-              <th style={{ textAlign: "center" }}>{t("commandes.colQte")}</th>
-              <th style={{ textAlign: "right" }}>{t("commandes.colSousTotal")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lignesVendues.map((l) => (
-              <tr key={l.id}>
-                <td data-label="" style={{ width: 44 }}>
-                  {l.articles?.image_url ? (
-                    <div className="sb-thumb-upload">
-                      <img src={l.articles.image_url} alt="" />
-                    </div>
-                  ) : null}
-                </td>
-                <td data-label={t("receipt.tableArticle")} className="sb-nom-tronque" title={l.articles?.nom ?? ""}>
-                  {l.articles?.nom ? tronquerMilieuNom(l.articles.nom) : "—"}
-                </td>
-                <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("receipt.tablePrixUnitaire")}>
-                  {fmt(l.prix_vente)}
-                </td>
-                <td className="sb-mono" style={{ textAlign: "center" }} data-label={t("commandes.colQte")}>
-                  {l.quantite} {uniteLabel(l.articles?.unite)}
-                </td>
-                <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colSousTotal")}>
-                  {fmt(l.prix_vente * l.quantite)}
-                </td>
+        {/* Deux marquages du même contenu (voir .sb-responsive-table-wrap/
+            .sb-responsive-cards-wrap dans globals.css) : le tableau reste
+            inchangé sur ordinateur ; sur téléphone, une ligne par article
+            avec sa photo, son nom en titre, « qté × prix unitaire » en
+            dessous et le sous-total à droite — une mise en forme que le
+            tableau seul (colonnes séparées) ne permet pas de reproduire
+            par simple CSS. */}
+        <div className="sb-responsive-table-wrap">
+          <table className="sb-table">
+            <thead>
+              <tr>
+                <th></th>
+                <th>{t("receipt.tableArticle")}</th>
+                <th style={{ textAlign: "right" }}>{t("receipt.tablePrixUnitaire")}</th>
+                <th style={{ textAlign: "center" }}>{t("commandes.colQte")}</th>
+                <th style={{ textAlign: "right" }}>{t("commandes.colSousTotal")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {lignesVendues.map((l) => (
+                <tr key={l.id}>
+                  <td style={{ width: 44 }}>
+                    {l.articles?.image_url ? (
+                      <div className="sb-thumb-upload">
+                        <img src={l.articles.image_url} alt="" />
+                      </div>
+                    ) : null}
+                  </td>
+                  <td className="sb-nom-tronque" title={l.articles?.nom ?? ""}>
+                    {l.articles?.nom ? tronquerMilieuNom(l.articles.nom) : "—"}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right" }}>
+                    {fmt(l.prix_vente)}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "center" }}>
+                    {l.quantite} {uniteLabel(l.articles?.unite)}
+                  </td>
+                  <td className="sb-mono" style={{ textAlign: "right" }}>
+                    {fmt(l.prix_vente * l.quantite)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="sb-responsive-cards-wrap">
+          {lignesVendues.map((l) => (
+            <div key={l.id} className="sb-article-row">
+              <div className="sb-article-photo">
+                {l.articles?.image_url ? <img src={l.articles.image_url} alt="" /> : <ImageIcon size={18} />}
+              </div>
+              <div className="sb-article-row-body">
+                <div className="sb-article-row-nom" title={l.articles?.nom ?? ""}>
+                  {l.articles?.nom ? tronquerMilieuNom(l.articles.nom) : "—"}
+                </div>
+                <div className="sb-article-row-meta">
+                  {l.quantite} {uniteLabel(l.articles?.unite)} × {fmt(l.prix_vente)}
+                </div>
+              </div>
+              <div className="sb-article-row-right">
+                <span className="sb-article-row-value">{fmt(l.prix_vente * l.quantite)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Cadeaux offerts — toujours une carte séparée du tableau des
@@ -435,38 +465,63 @@ export default function CommandeDetailPage() {
           <div className="sb-section-title" style={{ fontSize: 13 }}>
             {t("commandes.cadeauxOffertsTitle")}
           </div>
-          <table className="sb-table sb-table-cards">
-            <thead>
-              <tr>
-                <th></th>
-                <th>{t("receipt.tableArticle")}</th>
-                <th style={{ textAlign: "center" }}>{t("commandes.colQte")}</th>
-                <th style={{ textAlign: "right" }}>{t("commandes.colCoutRevient")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lignesOffertes.map((l) => (
-                <tr key={l.id}>
-                  <td data-label="" style={{ width: 44 }}>
-                    {l.articles?.image_url ? (
-                      <div className="sb-thumb-upload">
-                        <img src={l.articles.image_url} alt="" />
-                      </div>
-                    ) : null}
-                  </td>
-                  <td data-label={t("receipt.tableArticle")} className="sb-nom-tronque" title={l.articles?.nom ?? ""}>
-                    {l.articles?.nom ? tronquerMilieuNom(l.articles.nom) : "—"}
-                  </td>
-                  <td className="sb-mono" style={{ textAlign: "center" }} data-label={t("commandes.colQte")}>
-                    {l.quantite} {uniteLabel(l.articles?.unite)}
-                  </td>
-                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colCoutRevient")}>
-                    {fmt((l.prix_achat + (l.frais_annexes || 0)) * l.quantite)}
-                  </td>
+          <div className="sb-responsive-table-wrap">
+            <table className="sb-table">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>{t("receipt.tableArticle")}</th>
+                  <th style={{ textAlign: "center" }}>{t("commandes.colQte")}</th>
+                  <th style={{ textAlign: "right" }}>{t("commandes.colCoutRevient")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {lignesOffertes.map((l) => (
+                  <tr key={l.id}>
+                    <td style={{ width: 44 }}>
+                      {l.articles?.image_url ? (
+                        <div className="sb-thumb-upload">
+                          <img src={l.articles.image_url} alt="" />
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="sb-nom-tronque" title={l.articles?.nom ?? ""}>
+                      {l.articles?.nom ? tronquerMilieuNom(l.articles.nom) : "—"}
+                    </td>
+                    <td className="sb-mono" style={{ textAlign: "center" }}>
+                      {l.quantite} {uniteLabel(l.articles?.unite)}
+                    </td>
+                    <td className="sb-mono" style={{ textAlign: "right" }}>
+                      {fmt((l.prix_achat + (l.frais_annexes || 0)) * l.quantite)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="sb-responsive-cards-wrap">
+            {lignesOffertes.map((l) => (
+              <div key={l.id} className="sb-article-row">
+                <div className="sb-article-photo sb-article-photo-sm">
+                  {l.articles?.image_url ? <img src={l.articles.image_url} alt="" /> : <ImageIcon size={15} />}
+                </div>
+                <div className="sb-article-row-body">
+                  <div className="sb-article-row-nom" title={l.articles?.nom ?? ""}>
+                    {l.articles?.nom ? tronquerMilieuNom(l.articles.nom) : "—"}
+                  </div>
+                  <div className="sb-article-row-meta">
+                    <span className="sb-badge sb-badge-amber" style={{ fontSize: 10 }}>{t("nouvelle.offert")}</span>
+                    {l.quantite} {uniteLabel(l.articles?.unite)}
+                  </div>
+                </div>
+                <div className="sb-article-row-right">
+                  <span className="sb-article-row-value sb-article-row-value-sm">
+                    {fmt((l.prix_achat + (l.frais_annexes || 0)) * l.quantite)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -478,8 +533,8 @@ export default function CommandeDetailPage() {
         <div className="sb-section-title" style={{ fontSize: 13 }}>
           {t("commandes.livraisonPaiementTitle")}
         </div>
-        <div className="sb-receipt-print-info">
-          <div className="sb-receipt-print-info-block">
+        <div className="sb-info-grid">
+          <div className="sb-info-grid-block">
             <h3>{t("receipt.printClient")}</h3>
             <div>
               <span>{t("receipt.printNom")}</span>
@@ -498,7 +553,7 @@ export default function CommandeDetailPage() {
               <strong>{commande.clients?.email || "—"}</strong>
             </div>
           </div>
-          <div className="sb-receipt-print-info-block">
+          <div className="sb-info-grid-block">
             <h3>{t("receipt.printLivraisonPaiement")}</h3>
             <div>
               <span>{t("receipt.printLivraison")}</span>

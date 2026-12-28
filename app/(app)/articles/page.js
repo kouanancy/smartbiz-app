@@ -462,7 +462,7 @@ export default function ArticlesPage() {
               const theorique = stockTheorique(a);
               return (
                 <tr key={a.id} className="sb-row-clickable" onClick={() => router.push(`/articles/${a.id}`)}>
-                  <td data-label="">
+                  <td data-photo="">
                     {a.image_url ? (
                       <div className="sb-thumb-upload">
                         <img src={a.image_url} alt="" />
@@ -470,7 +470,7 @@ export default function ArticlesPage() {
                     ) : null}
                   </td>
                   <td className="sb-mono" style={{ color: "var(--muted)" }} data-label={t("articles.colCode")}>{a.code}</td>
-                  <td className="sb-nom-tronque" title={a.nom} data-label={t("articles.colArticle")}>{tronquerMilieuNom(a.nom)}</td>
+                  <td className="sb-nom-tronque" title={a.nom} data-title="">{tronquerMilieuNom(a.nom)}</td>
                   <td className="sb-nom-tronque" style={{ color: "var(--muted)" }} data-label={t("articles.colCategorie")}>{categorieName(a.categorie_id)}</td>
                   <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("articles.colCoutRevient")}>{fmt(a.prix_achat + (a.frais_annexes || 0))}</td>
                   <td style={{ textAlign: "right" }} data-label={t("articles.colVente")}>
