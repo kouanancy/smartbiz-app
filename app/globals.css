@@ -441,12 +441,46 @@ a {
 @media (min-width: 1024px) {
   .sb-split {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-columns: minmax(0, 1fr) 300px;
     gap: 24px;
     align-items: start;
   }
+  /* min-width: 0 est nécessaire en plus de minmax(0, 1fr) sur la piste :
+     minmax(0, ...) empêche la PISTE de grille de grandir au-delà de sa
+     part, mais un élément de grille garde par défaut une largeur minimale
+     automatique basée sur le contenu de ses enfants (ex. un <table> en
+     table-layout: auto, qui ne respecte pas vraiment width: 100% si son
+     contenu l'exige) — sans ce reset, cet élément pousse sa propre boîte
+     au-delà de la piste, et déborde visuellement sur la colonne 2 (texte
+     constaté : le récapitulatif "passe par-dessus" le tableau, qui lui
+     "dépasse" de sa zone — même bug, deux symptômes). overflow-x: hidden
+     referme ce débordement résiduel (toute colonne encore trop large à
+     l'intérieur du tableau est coupée plutôt que visible) ; overflow-y
+     reste explicite pour ne pas laisser le navigateur basculer l'axe
+     vertical sur auto par effet de bord (une valeur "visible" à côté d'une
+     valeur différente de "visible" sur l'autre axe est recalculée en
+     "auto" par la spécification CSS) — aucun menu déroulant ouvert vers le
+     bas ne vit dans cette colonne (voir .sb-split-aside), seule la colonne
+     actions en a besoin, jamais limitée ici.*/
   .sb-split-col-1 {
     grid-column: 1;
+    min-width: 0;
+    overflow-x: hidden;
+    overflow-y: visible;
+  }
+  /* table-layout: auto (valeur par défaut, utilisée par .sb-table) calcule
+     la largeur des colonnes à partir du contenu : un nom d'article très
+     long et sans espace peut donc forcer une colonne (et le <table> entier)
+     à grandir au-delà de sa carte, et max-width: 100% sur .sb-nom-tronque
+     ne sert plus à rien puisque les 100 % eux-mêmes se sont élargis avec le
+     contenu — overflow-x: hidden ci-dessus coupe alors le texte n'importe
+     où plutôt que proprement avec une ellipse. table-layout: fixed fige la
+     largeur des colonnes d'après l'en-tête (ou width explicite), ce qui
+     rend .sb-nom-tronque réellement actif ici. Limité à ces tableaux de
+     détail (colonnes compactes voulues) plutôt qu'à .sb-table partout,
+     pour ne pas resserrer les tableaux hors de ce contexte. */
+  .sb-split-col-1 table.sb-table {
+    table-layout: fixed;
   }
   .sb-split-col-2 {
     grid-column: 2;
@@ -1532,6 +1566,38 @@ select.sb-input option {
   width: 42px;
   height: 42px;
 }
+/* Variantes de taille pour .sb-article-photo réutilisées par les listes
+   en lignes compactes (.sb-order-row) ci-dessous : 48px pour la photo
+   d'un article (liste des articles), 36px pour l'empilement de photos
+   d'une commande fournisseur (.sb-order-row-photo-stack). */
+.sb-article-photo-md {
+  width: 48px;
+  height: 48px;
+}
+.sb-article-photo-xs {
+  width: 36px;
+  height: 36px;
+}
+/* Ligne d'article d'une commande fournisseur (achats/commandes/[id]) :
+   46px, taille intermédiaire propre à cet écran. */
+.sb-article-photo-cf {
+  width: 46px;
+  height: 46px;
+}
+/* Jusqu'à 3 photos d'articles qui se chevauchent légèrement à gauche
+   d'une ligne de commande fournisseur (pas de photo unique pertinente,
+   la commande porte sur plusieurs articles) — chaque photo se détache de
+   la précédente grâce à sa bordure de la couleur de fond de carte. */
+.sb-order-row-photo-stack {
+  display: flex;
+  flex-shrink: 0;
+}
+.sb-order-row-photo-stack .sb-article-photo {
+  border: 2px solid var(--card);
+}
+.sb-order-row-photo-stack .sb-article-photo + .sb-article-photo {
+  margin-left: -14px;
+}
 
 /* ------------------------------------------------------------------ */
 /*  Liste compacte en lignes (ex. liste des commandes) : un tableau     */
@@ -1570,8 +1636,35 @@ select.sb-input option {
 .sb-order-row-left {
   min-width: 0;
   display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sb-order-row-text {
+  min-width: 0;
+  display: flex;
   flex-direction: column;
   gap: 2px;
+}
+/* Avatar rond à initiales (cliente sans photo) — UNIQUEMENT la couleur
+   d'accent choisie par le commerçant (jamais de couleur fixe ni de
+   couleur différente par cliente, contrairement à ce que font beaucoup
+   d'applications) : fond en teinte légère obtenue par mélange avec le
+   fond de carte du thème courant (s'adapte donc tout seul au clair et au
+   sombre), contour et lettres dans cette même couleur d'accent. */
+.sb-avatar-initiales {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--accent) 16%, var(--card));
+  border: 1.5px solid var(--accent);
+  color: var(--accent-text);
+  font-family: "Inter", sans-serif;
+  font-weight: 700;
+  font-size: 13px;
 }
 .sb-order-row-numero {
   font-family: "IBM Plex Mono", monospace;
@@ -1625,6 +1718,25 @@ select.sb-input option {
     display: none;
   }
   .sb-responsive-cards-wrap {
+    display: block;
+  }
+}
+
+/* Variante générique de la bascule ci-dessus pour un simple bloc (pas
+   table/cartes) qui a besoin d'un contenu différent — pas juste restylé —
+   entre ordinateur et téléphone (ex. la carte « Cliente », dont le
+   regroupement des champs change, voir commandes/[id]/page.js). */
+.sb-only-desktop {
+  display: block;
+}
+.sb-only-mobile {
+  display: none;
+}
+@media (max-width: 680px) {
+  .sb-only-desktop {
+    display: none;
+  }
+  .sb-only-mobile {
     display: block;
   }
 }
@@ -1791,6 +1903,19 @@ select.sb-input option {
     border-bottom: none;
     padding: 14px 16px;
     white-space: nowrap;
+    /* overflow/text-overflow/min-width: 0 — sans ce trio, un nom de
+       boutique assez long pour ne pas tenir dans l'espace restant (ligne
+       .sb-sidebar en row avec justify-content: space-between, voir plus
+       bas) poussait ou chevauchait la cloche/le bouton de mode/le ☰ à
+       droite au lieu de se tronquer proprement : white-space: nowrap
+       fixe la largeur minimale de cet élément flex à la largeur de tout
+       le texte (donc jamais plus petite), min-width: 0 l'autorise à
+       rétrécir réellement en-dessous, overflow+text-overflow prennent le
+       relais pour couper proprement avec des points de suspension. */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1 1 auto;
   }
   .sb-menu-toggle {
     display: inline-flex;
@@ -1799,6 +1924,10 @@ select.sb-input option {
     display: flex;
     align-items: center;
     gap: 4px;
+    /* Ne jamais rétrécir : la cloche/le mode/le ☰ gardent toujours leur
+       taille et leur espace, c'est le nom de la boutique qui se tronque
+       (voir .sb-brand ci-dessus) — jamais l'inverse. */
+    flex-shrink: 0;
   }
   .sb-notif-desktop {
     display: none;

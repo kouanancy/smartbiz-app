@@ -2,16 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
-
-// Initiales affichées à la place d'une photo (les clients n'en ont pas,
-// contrairement aux articles) — deux premières lettres du prénom si un
-// seul mot, sinon une lettre de chacun des deux premiers mots.
-function initiales(nom) {
-  const mots = (nom || "").trim().split(/\s+/).filter(Boolean);
-  if (mots.length === 0) return "?";
-  if (mots.length === 1) return mots[0].slice(0, 2).toUpperCase();
-  return (mots[0][0] + mots[1][0]).toUpperCase();
-}
+import { initiales } from "@/lib/format";
 
 // Sélecteur de client existant avec recherche (nom ou téléphone) —
 // même composant/panneau que ArticleSelect (voir app/globals.css,

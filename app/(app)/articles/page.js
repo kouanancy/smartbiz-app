@@ -439,6 +439,7 @@ export default function ArticlesPage() {
       </div>
 
       <div className="sb-card" style={{ marginBottom: 20 }}>
+        <div className="sb-order-table-wrap">
         <table className="sb-table sb-table-cards">
           <thead>
             <tr>
@@ -522,6 +523,53 @@ export default function ArticlesPage() {
             })}
           </tbody>
         </table>
+        </div>
+
+        <div className="sb-order-list">
+          {articles.map((a) => {
+            const prixVenteDefini = a.prix_vente != null;
+            const desactive = a.actif === false;
+            return (
+              <div
+                key={a.id}
+                className="sb-order-row"
+                onClick={() => router.push(`/articles/${a.id}`)}
+                style={desactive ? { opacity: 0.55 } : undefined}
+              >
+                <div className="sb-order-row-left">
+                  <div className="sb-article-photo sb-article-photo-md">
+                    {a.image_url ? <img src={a.image_url} alt="" /> : <ImageIcon size={16} />}
+                  </div>
+                  <div className="sb-order-row-text">
+                    <span className="sb-order-row-numero" title={a.nom}>{tronquerMilieuNom(a.nom)}</span>
+                    <span className="sb-order-row-meta">
+                      {a.code}
+                      {" · "}
+                      {categorieName(a.categorie_id)}
+                    </span>
+                  </div>
+                </div>
+                <div className="sb-order-row-right">
+                  {prixVenteDefini ? (
+                    <span className="sb-order-row-montant">{fmt(a.prix_vente)}</span>
+                  ) : (
+                    <span className="sb-badge sb-badge-amber" style={{ fontSize: 10.5 }}>{t("articles.badgePrixVenteADefinir")}</span>
+                  )}
+                  <span
+                    className="sb-mono"
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: a.stock === 0 ? "var(--coral)" : a.stock <= a.seuil ? "var(--amber)" : "var(--emerald)",
+                    }}
+                  >
+                    {a.stock} {uniteLabel(a.unite)}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
         <Pagination page={page} totalPages={totalPages} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: totalPages })} />
       </div>
 

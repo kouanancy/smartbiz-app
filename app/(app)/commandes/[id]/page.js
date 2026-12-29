@@ -453,15 +453,14 @@ export default function CommandeDetailPage() {
             </div>
           ))}
         </div>
-      </div>
 
-      {/* Cadeaux offerts — toujours une carte séparée du tableau des
-          articles vendus (jamais un simple badge en ligne) : aucun prix
-          ni sous-total facturé, seul le coût de revient intéresse ici
-          (déjà retiré de la marge réelle dans commande.marge, calculé
-          côté base). */}
+      {/* Cadeaux offerts — sous-section de la même carte « Articles »
+          (jamais une carte à part : un simple filet les sépare, comme
+          Remise/Commentaire plus bas) : aucun prix ni sous-total facturé,
+          seul le coût de revient intéresse ici (déjà retiré de la marge
+          réelle dans commande.marge, calculé côté base). */}
       {lignesOffertes.length > 0 && (
-        <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
+        <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
           <div className="sb-section-title" style={{ fontSize: 13 }}>
             {t("commandes.cadeauxOffertsTitle")}
           </div>
@@ -524,16 +523,23 @@ export default function CommandeDetailPage() {
           </div>
         </div>
       )}
+      </div>
 
       {/* Livraison et paiement : coordonnées du client, mode de livraison
           et de paiement, puis l'historique des acomptes en simple liste
           de consultation (aucun bouton ici — "Ajouter un acompte"/
           "Solder la commande" vivent dans le menu Actions). */}
       <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
-        <div className="sb-section-title" style={{ fontSize: 13 }}>
+        {/* Ordinateur (inchangé) : deux blocs côte à côte, chacun son
+            sous-titre. Téléphone : une seule carte « Cliente », une seule
+            liste libellé/valeur (la livraison et ses frais éventuels
+            tiennent sur une seule valeur) — deux rendus du même contenu,
+            jamais une simple transformation CSS (voir .sb-only-desktop/
+            .sb-only-mobile dans globals.css). */}
+        <div className="sb-section-title sb-only-desktop" style={{ fontSize: 13 }}>
           {t("commandes.livraisonPaiementTitle")}
         </div>
-        <div className="sb-info-grid">
+        <div className="sb-info-grid sb-only-desktop">
           <div className="sb-info-grid-block">
             <h3>{t("receipt.printClient")}</h3>
             <div>
@@ -569,6 +575,35 @@ export default function CommandeDetailPage() {
               <span>{t("receipt.printPaiement")}</span>
               <strong>{commande.paiement_mode === "mobile_money" ? commande.paiement_operateur : t("receipt.paiementLivraison")}</strong>
             </div>
+          </div>
+        </div>
+
+        <div className="sb-section-title sb-only-mobile" style={{ fontSize: 13 }}>
+          {t("commandes.clienteCardTitle")}
+        </div>
+        <div className="sb-info-grid-block sb-only-mobile">
+          <div>
+            <span>{t("receipt.printNom")}</span>
+            <strong>{commande.clients?.nom ?? "—"}</strong>
+          </div>
+          <div>
+            <span>{t("receipt.printTelephone")}</span>
+            <strong>{commande.clients?.telephone ?? "—"}</strong>
+          </div>
+          <div>
+            <span>{t("receipt.printAdresse")}</span>
+            <strong>{commande.clients?.adresse || "—"}</strong>
+          </div>
+          <div>
+            <span>{t("commandes.clienteLivraisonLabel")}</span>
+            <strong>
+              {commande.livraison_type === "livraison" ? commande.livraison_zone : t("receipt.recuperationBoutique")}
+              {commande.livraison_frais > 0 ? ` · ${fmt(commande.livraison_frais)}` : ""}
+            </strong>
+          </div>
+          <div>
+            <span>{t("receipt.printPaiement")}</span>
+            <strong>{commande.paiement_mode === "mobile_money" ? commande.paiement_operateur : t("receipt.paiementLivraison")}</strong>
           </div>
         </div>
 
@@ -644,8 +679,8 @@ export default function CommandeDetailPage() {
         </div>
       </div>
 
-      {/* Remise et commentaire : deux sous-parties d'une même carte,
-          jamais de carte dans une carte — un simple filet les sépare. */}
+      {/* Remise et Commentaire : deux cartes séparées (ancienne
+          configuration) plutôt que deux sous-parties d'une même carte. */}
       <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
         <div className="sb-section-title" style={{ fontSize: 13 }}>
           {t("commandes.remiseTitle")}
@@ -662,66 +697,32 @@ export default function CommandeDetailPage() {
         ) : (
           <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>{t("commandes.aucuneRemise")}</p>
         )}
-
-        <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
-          <div className="sb-section-title" style={{ fontSize: 12.5 }}>
-            {t("commandes.commentaireTitle")}
-          </div>
-          {commande.commentaire ? (
-            <>
-              <p style={{ fontSize: 13, whiteSpace: "pre-wrap", margin: "0 0 10px" }}>{commande.commentaire}</p>
-              <span className={`sb-badge ${commande.commentaire_visible ? "sb-badge-emerald" : "sb-badge-muted"}`} style={{ fontSize: 11 }}>
-                {commande.commentaire_visible ? t("commandes.commentaireVisibleBadge") : t("commandes.commentaireNonVisibleBadge")}
-              </span>
-            </>
-          ) : (
-            <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>{t("commandes.aucunCommentaire")}</p>
-          )}
-        </div>
       </div>
 
-      {retours.length > 0 && (
-        <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
-          <div className="sb-section-title" style={{ fontSize: 13 }}>
-            {t("commandes.retoursTitle")}
-          </div>
-          <table className="sb-table sb-table-cards">
-            <thead>
-              <tr>
-                <th>{t("commandes.colRetourNumero")}</th>
-                <th>{t("dashboard.colDate")}</th>
-                <th>{t("receipt.tableArticle")}</th>
-                <th style={{ textAlign: "center" }}>{t("commandes.colQte")}</th>
-                <th style={{ textAlign: "right" }}>{t("commandes.colSousTotal")}</th>
-                <th>{t("commandes.colAcompteMode")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {retours.flatMap((r) =>
-                (r.retour_lignes || []).map((rl) => (
-                  <tr key={rl.commande_ligne_id + r.id}>
-                    <td className="sb-mono" data-label={t("commandes.colRetourNumero")}>{r.numero}</td>
-                    <td data-label={t("dashboard.colDate")}>{new Date(r.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
-                    <td className="sb-nom-tronque" title={rl.articles?.nom ?? ""} data-label={t("receipt.tableArticle")}>
-                      {rl.articles?.nom ? tronquerMilieuNom(rl.articles.nom) : "—"}
-                    </td>
-                    <td className="sb-mono" style={{ textAlign: "center" }} data-label={t("commandes.colQte")}>{rl.quantite}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colSousTotal")}>{fmt(rl.montant)}</td>
-                    <td data-label={t("commandes.colAcompteMode")}>{r.mode_remboursement === "especes" ? t("commandes.especes") : t("commandes.mobileMoney")}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
+        <div className="sb-section-title" style={{ fontSize: 13 }}>
+          {t("commandes.commentaireTitle")}
         </div>
-      )}
+        {commande.commentaire ? (
+          <>
+            <p style={{ fontSize: 13, whiteSpace: "pre-wrap", margin: "0 0 10px" }}>{commande.commentaire}</p>
+            <span className={`sb-badge ${commande.commentaire_visible ? "sb-badge-emerald" : "sb-badge-muted"}`} style={{ fontSize: 11 }}>
+              {commande.commentaire_visible ? t("commandes.commentaireVisibleBadge") : t("commandes.commentaireNonVisibleBadge")}
+            </span>
+          </>
+        ) : (
+          <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>{t("commandes.aucunCommentaire")}</p>
+        )}
+      </div>
 
-      {/* Récapitulatif + Actions, en dernier dans le DOM : grid-row: 1
-          sur .sb-split-aside (voir globals.css) l'épingle malgré tout en
-          haut de la colonne droite sur ordinateur, tandis que sur
-          téléphone/tablette il apparaît ici, bien après les articles —
-          le bouton Actions, lui, devient une barre fixe en bas d'écran
-          (voir .sb-actions-bar), indépendante de cet ordre. */}
+      {/* Récapitulatif + Actions : grid-row: 1 sur .sb-split-aside (voir
+          globals.css) l'épingle en haut de la colonne droite sur
+          ordinateur quelle que soit sa position dans le DOM — placé ici,
+          avant les retours, pour que le récapitulatif précède les retours
+          sur téléphone/tablette (ordre demandé), sans rien changer à
+          l'ordinateur (seule la colonne 2 compte pour son rang). Le
+          bouton Actions, lui, devient une barre fixe en bas d'écran (voir
+          .sb-actions-bar), indépendante de cet ordre. */}
       <aside className="sb-split-aside">
         <div className="sb-card" style={{ marginBottom: 16 }}>
           <div className="sb-section-title" style={{ fontSize: 13 }}>{t("commandes.recapTitle")}</div>
@@ -773,6 +774,42 @@ export default function CommandeDetailPage() {
           </div>
         </div>
       </aside>
+
+      {retours.length > 0 && (
+        <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
+          <div className="sb-section-title" style={{ fontSize: 13 }}>
+            {t("commandes.retoursTitle")}
+          </div>
+          <table className="sb-table sb-table-cards">
+            <thead>
+              <tr>
+                <th>{t("commandes.colRetourNumero")}</th>
+                <th>{t("dashboard.colDate")}</th>
+                <th>{t("receipt.tableArticle")}</th>
+                <th style={{ textAlign: "center" }}>{t("commandes.colQte")}</th>
+                <th style={{ textAlign: "right" }}>{t("commandes.colSousTotal")}</th>
+                <th>{t("commandes.colAcompteMode")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {retours.flatMap((r) =>
+                (r.retour_lignes || []).map((rl) => (
+                  <tr key={rl.commande_ligne_id + r.id}>
+                    <td className="sb-mono" data-label={t("commandes.colRetourNumero")}>{r.numero}</td>
+                    <td data-label={t("dashboard.colDate")}>{new Date(r.created_at).toLocaleDateString(dateLocale(business?.langue))}</td>
+                    <td className="sb-nom-tronque" title={rl.articles?.nom ?? ""} data-label={t("receipt.tableArticle")}>
+                      {rl.articles?.nom ? tronquerMilieuNom(rl.articles.nom) : "—"}
+                    </td>
+                    <td className="sb-mono" style={{ textAlign: "center" }} data-label={t("commandes.colQte")}>{rl.quantite}</td>
+                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colSousTotal")}>{fmt(rl.montant)}</td>
+                    <td data-label={t("commandes.colAcompteMode")}>{r.mode_remboursement === "especes" ? t("commandes.especes") : t("commandes.mobileMoney")}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       </div>
 

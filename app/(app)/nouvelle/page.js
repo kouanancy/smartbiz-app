@@ -687,13 +687,13 @@ export default function NouvelleCommandePage() {
               <table className="sb-table sb-table-cards" style={{ marginTop: 14 }}>
                 <thead>
                   <tr>
-                    <th>{t("nouvelle.colArticle")}</th>
+                    <th style={{ width: "30%" }}>{t("nouvelle.colArticle")}</th>
                     <th style={{ textAlign: "right" }}>{t("nouvelle.colPrixVente")}</th>
                     <th style={{ textAlign: "right" }}>{t("nouvelle.colPrixAchat")}</th>
                     <th style={{ textAlign: "right" }}>{t("nouvelle.colMarge")}</th>
                     <th style={{ textAlign: "right" }}>{t("nouvelle.colQte")}</th>
                     <th style={{ textAlign: "right" }}>{t("nouvelle.colSousTotal")}</th>
-                    <th></th>
+                    <th style={{ width: 36 }}></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -789,10 +789,10 @@ export default function NouvelleCommandePage() {
               <table className="sb-table sb-table-cards" style={{ marginTop: 14 }}>
                 <thead>
                   <tr>
-                    <th>{t("nouvelle.colArticle")}</th>
+                    <th style={{ width: "40%" }}>{t("nouvelle.colArticle")}</th>
                     <th style={{ textAlign: "right" }}>{t("nouvelle.colQte")}</th>
                     <th style={{ textAlign: "right" }}>{t("nouvelle.colCout")}</th>
-                    <th></th>
+                    <th style={{ width: 36 }}></th>
                   </tr>
                 </thead>
                 <tbody>

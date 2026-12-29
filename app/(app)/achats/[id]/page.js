@@ -259,13 +259,13 @@ export default function ReceptionDetailPage() {
           <table className="sb-table sb-table-cards">
             <thead>
               <tr>
-                <th>{t("achats.colArticleLigne")}</th>
+                <th style={{ width: "28%" }}>{t("achats.colArticleLigne")}</th>
                 <th style={{ textAlign: "right" }}>{t("achats.colQuantite")}</th>
                 <th style={{ textAlign: "right" }}>{t("achats.colCoutUnitaire")}</th>
                 <th style={{ textAlign: "right" }}>{t("achats.colFraisLigne")}</th>
                 {!estBrouillon && <th style={{ textAlign: "right" }}>{t("achats.colCoutRevient")}</th>}
                 {!estBrouillon && <th style={{ textAlign: "right" }}>{t("achats.colStock")}</th>}
-                {estBrouillon && <th></th>}
+                {estBrouillon && <th style={{ width: 36 }}></th>}
               </tr>
             </thead>
             <tbody>
