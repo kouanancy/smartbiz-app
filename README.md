@@ -5529,8 +5529,19 @@ explicite à côté, pour ne pas laisser le navigateur basculer cet axe sur
 `auto` par effet de bord (une valeur « visible » à côté d'une valeur
 différente sur l'autre axe est recalculée en `auto` par la
 spécification CSS) — aucun menu déroulant ne vit dans cette colonne, le
-risque est nul. La colonne du volet passe au passage de 360px à 300px,
-plus proche de ce qui a été demandé. Neuf écrans utilisent ce motif
+risque est nul. Avec `overflow-x: hidden` seul, un nom d'article très
+long sans espace coupait encore le texte n'importe où plutôt
+qu'avec l'ellipse au milieu voulue (`.sb-nom-tronque` ne fait plus rien
+une fois que les 100 % de la colonne se sont eux-mêmes élargis avec le
+contenu) : `table-layout: fixed`, ajouté uniquement sur les tableaux de
+ces pages de détail (`.sb-split-col-1 table.sb-table`, jamais `.sb-table`
+partout, pour ne pas resserrer les tableaux hors de ce contexte), fige
+la largeur des colonnes d'après l'en-tête et rend la troncature
+réellement active — trois de ces tableaux ont reçu une largeur explicite
+sur leur colonne « Article » à cette occasion (`achats/[id]`,
+`inventaire/[id]`, `nouvelle`, qui n'en avaient pas besoin avant). La
+colonne du volet passe au passage de 360px à 300px, plus proche de ce
+qui a été demandé. Neuf écrans utilisent ce motif
 (`.sb-split`) : détail d'une commande, d'une commande fournisseur, d'une
 réception, d'une fiche article/fournisseur/inventaire, fiche commerçant
 (administration) et Nouvelle commande — tous vérifiés à 1024/1280/1440/
