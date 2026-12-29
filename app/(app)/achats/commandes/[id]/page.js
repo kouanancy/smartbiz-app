@@ -252,7 +252,7 @@ export default function CommandeFournisseurDetailPage() {
   }
 
   return (
-    <div className="sb-page-wide">
+    <div className="sb-page-wide sb-page-with-actions-bar">
       <button className="sb-back-link" onClick={() => router.push("/achats/commandes")}>
         <ArrowLeft size={15} /> {t("commandesFournisseurs.backToList")}
       </button>
