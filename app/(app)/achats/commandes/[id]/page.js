@@ -3,7 +3,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Banknote, CheckCircle2, Download, Lock, Plus, RotateCcw, Trash2, TruckIcon, XCircle } from "lucide-react";
+import {
+  ArrowLeft,
+  Banknote,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  History,
+  Image as ImageIcon,
+  Lock,
+  Plus,
+  RotateCcw,
+  Trash2,
+  TruckIcon,
+  XCircle,
+} from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
 import { fmt as fmtBase, dateLocale, tronquerMilieuNom } from "@/lib/format";
@@ -18,11 +33,6 @@ const STATUT_BADGE_CLASS = {
   annulee: "sb-badge-coral",
 };
 const MODIFIABLE = ["brouillon", "commandee", "partiellement_recue"];
-const STATUT_BADGE_RECEPTION = {
-  brouillon: "sb-badge-amber",
-  validee: "sb-badge-emerald",
-  annulee: "sb-badge-coral",
-};
 const LONGUEUR_NOM_IMPRESSION = 40;
 
 function totalFrais(frais) {
@@ -53,12 +63,40 @@ export default function CommandeFournisseurDetailPage() {
   const [lignes, setLignes] = useState([]);
   const [frais, setFrais] = useState([]);
   const [paiements, setPaiements] = useState([]);
-  const [receptions, setReceptions] = useState([]);
   const [platformLogo, setPlatformLogo] = useState("");
 
   const [actionError, setActionError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const printRef = useRef(null);
+
+  // Menu « Actions » : un seul bouton remplace la pile de boutons d'action
+  // (même composant que app/(app)/commandes/[id]/page.js, voir
+  // .sb-actions-menu/.sb-actions-bar dans globals.css). actionEnCours
+  // protège contre le double clic sur une action qui écrit en base
+  // (marquer commandée, annuler, supprimer le brouillon).
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [actionEnCours, setActionEnCours] = useState(false);
+  const menuRef = useRef(null);
+  const triggerRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onPointerDown(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
+    }
+    function onKeyDown(e) {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
 
   async function charger() {
     const { data: cmd } = await supabase
@@ -69,16 +107,14 @@ export default function CommandeFournisseurDetailPage() {
       .maybeSingle();
     setCommande(cmd || null);
     if (!cmd) return;
-    const [lignesRes, fraisRes, paiementsRes, receptionsRes] = await Promise.all([
+    const [lignesRes, fraisRes, paiementsRes] = await Promise.all([
       supabase.from("commande_fournisseur_lignes").select("*, articles(nom, code, unite, image_url)").eq("commande_fournisseur_id", cmd.id).order("created_at", { ascending: true }),
       supabase.from("commande_fournisseur_frais").select("*").eq("commande_fournisseur_id", cmd.id).order("date_frais", { ascending: true }).order("created_at", { ascending: true }),
       supabase.from("commande_fournisseur_paiements").select("*").eq("commande_fournisseur_id", cmd.id).order("created_at", { ascending: false }),
-      supabase.from("receptions").select("id, numero, date_reception, statut").eq("commande_fournisseur_id", cmd.id).order("date_reception", { ascending: false }),
     ]);
     setLignes(lignesRes.data || []);
     setFrais(fraisRes.data || []);
     setPaiements(paiementsRes.data || []);
-    setReceptions(receptionsRes.data || []);
   }
 
   useEffect(() => {
@@ -165,6 +201,44 @@ export default function CommandeFournisseurDetailPage() {
     return el;
   }
 
+  async function withGuard(fn) {
+    if (actionEnCours) return;
+    setActionEnCours(true);
+    try {
+      await fn();
+    } finally {
+      setActionEnCours(false);
+    }
+  }
+
+  // Construction du menu Actions : un seul bouton, action principale en
+  // premier selon le statut, Annuler/Supprimer séparés et en rouge, en
+  // bas — mêmes règles d'accès/statut qu'avant (peutPayer, peutRembourser,
+  // peutReceptionner, peutTelecharger, peutAnnuler, estBrouillon).
+  const menuItems = [];
+  if (estBrouillon) {
+    menuItems.push({ key: "marquerCommandee", label: t("commandesFournisseurs.marquerCommandee"), icon: CheckCircle2, onClick: () => withGuard(marquerCommandee), disabled: lignes.length === 0 });
+  }
+  if (peutPayer) {
+    menuItems.push({ key: "payer", label: t("commandesFournisseurs.effectuerPaiement"), icon: Banknote, onClick: () => router.push(`/achats/commandes/${commande.id}/paiement`) });
+  }
+  if (peutRembourser) {
+    menuItems.push({ key: "rembourser", label: t("commandesFournisseurs.effectuerRemboursement"), icon: RotateCcw, onClick: () => router.push(`/achats/commandes/${commande.id}/remboursement`) });
+  }
+  if (peutReceptionner) {
+    menuItems.push({ key: "receptionner", label: t("commandesFournisseurs.receptionner"), icon: TruckIcon, onClick: () => router.push(`/achats/nouvelle?commande=${commande.id}`) });
+  }
+  menuItems.push({ key: "historique", label: t("commandesFournisseurs.historiqueBtn"), icon: History, onClick: () => router.push(`/achats/commandes/${commande.id}/historique`) });
+  if (peutTelecharger) {
+    menuItems.push({ key: "pdf", label: t("achats.telechargerPdf"), icon: Download, onClick: () => setPreviewOpen(true) });
+  }
+  if (estBrouillon) {
+    menuItems.push({ key: "supprimer", label: t("commandesFournisseurs.supprimerBrouillon"), icon: Trash2, onClick: () => withGuard(supprimerBrouillon), destructive: true });
+  }
+  if (peutAnnuler) {
+    menuItems.push({ key: "annuler", label: t("commandesFournisseurs.annuler"), icon: XCircle, onClick: () => withGuard(annuler), destructive: true });
+  }
+
   if (commande === undefined) return <p className="sb-sub">{t("common.loading")}</p>;
   if (commande === null) {
     return (
@@ -178,7 +252,7 @@ export default function CommandeFournisseurDetailPage() {
   }
 
   return (
-    <div className="sb-page-wide">
+    <div className="sb-page-wide sb-page-with-actions-bar">
       <button className="sb-back-link" onClick={() => router.push("/achats/commandes")}>
         <ArrowLeft size={15} /> {t("commandesFournisseurs.backToList")}
       </button>
@@ -194,9 +268,78 @@ export default function CommandeFournisseurDetailPage() {
       </div>
 
       <div className="sb-split">
+
+      {/* Récapitulatif + Actions, en premier dans le DOM : grid-row: 1 sur
+          .sb-split-aside (voir globals.css) l'épingle en haut de la
+          colonne droite sur ordinateur quel que soit son ordre dans le
+          DOM — placé ici en tête pour qu'il précède aussi les articles
+          sur téléphone/tablette (ordre demandé), sans rien changer à
+          l'ordinateur. Le bouton Actions devient une barre fixe en bas
+          d'écran (voir .sb-actions-bar), indépendante de cet ordre. */}
+      <aside className="sb-split-aside">
+      <div className="sb-card" style={{ marginBottom: 16 }}>
+        <div className="sb-section-title" style={{ fontSize: 13 }}>{t("commandesFournisseurs.recapTitle")}</div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
+          <span style={{ color: "var(--muted)" }}>{t("commandesFournisseurs.colTotalMarchandise")}</span>
+          <span className="sb-mono">{fmt(totalMarchandise)}</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
+          <span style={{ color: "var(--muted)" }}>{t("commandesFournisseurs.colTotalFrais")}</span>
+          <span className="sb-mono">{fmt(totalFraisValue)}</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
+          <span style={{ color: "var(--muted)" }}>{t("commandesFournisseurs.colTotal")}</span>
+          <span className="sb-mono">{fmt(total)}</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
+          <span style={{ color: "var(--muted)" }}>{t("commandesFournisseurs.colPaye")}</span>
+          <span className="sb-mono">{fmt(paye)}</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, fontWeight: 700, padding: "8px 0 0", borderTop: "1px solid var(--line)", marginTop: 6 }}>
+          <span>{t("commandesFournisseurs.colResteDu")}</span>
+          <span className="sb-mono">{fmt(resteDu)}</span>
+        </div>
+      </div>
+
+      {actionError && <p style={{ fontSize: 12.5, color: "var(--coral)", margin: "0 0 12px" }}>{actionError}</p>}
+
+      <div className="sb-actions-bar">
+        <div className="sb-actions-menu" ref={menuRef}>
+          <button
+            ref={triggerRef}
+            className="sb-btn sb-btn-primary sb-actions-menu-trigger"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            disabled={actionEnCours}
+          >
+            {menuOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />} {t("commandesFournisseurs.actionsBtn")}
+          </button>
+          {menuOpen && (
+            <div className="sb-actions-menu-dropdown" role="menu">
+              {menuItems.map((item) => (
+                <button
+                  key={item.key}
+                  role="menuitem"
+                  className={`sb-actions-menu-item${item.destructive ? " sb-actions-menu-item-destructive" : ""}`}
+                  disabled={item.disabled}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    item.onClick();
+                  }}
+                >
+                  <item.icon size={15} /> {item.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      </aside>
+
       <div className="sb-card sb-split-col-1" style={{ marginTop: 14, marginBottom: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <div className="sb-section-title" style={{ margin: 0 }}>{t("achats.colLignes")}</div>
+          <div className="sb-section-title" style={{ margin: 0 }}>{t("commandesFournisseurs.articlesTitle")}</div>
           {modifiable && (
             <button className="sb-btn sb-btn-primary" onClick={() => router.push(`/achats/commandes/${commande.id}/ligne/nouvelle`)}>
               <Plus size={14} /> {t("achats.ajouterLigne")}
@@ -207,6 +350,8 @@ export default function CommandeFournisseurDetailPage() {
         {lignes.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("achats.aucuneLigne")}</p>
         ) : (
+          <>
+          <div className="sb-responsive-table-wrap">
           <table className="sb-table sb-table-cards">
             <thead>
               <tr>
@@ -238,6 +383,29 @@ export default function CommandeFournisseurDetailPage() {
               ))}
             </tbody>
           </table>
+          </div>
+          <div className="sb-responsive-cards-wrap">
+            {lignes.map((l) => (
+              <div key={l.id} className="sb-article-row">
+                <div className="sb-article-photo sb-article-photo-cf">
+                  {l.articles?.image_url ? <img src={l.articles.image_url} alt="" /> : <ImageIcon size={16} />}
+                </div>
+                <div className="sb-article-row-body">
+                  <div className="sb-article-row-nom" title={nomLigne(l)}>
+                    {tronquerMilieuNom(nomLigne(l))}
+                    {!l.article_id && <span className="sb-badge sb-badge-emerald" style={{ marginLeft: 6, fontSize: 10 }}>{t("achats.nouvelArticleBadge")}</span>}
+                  </div>
+                  <div className="sb-article-row-meta">
+                    {t("commandesFournisseurs.colQteRecueCommandee", { recue: l.quantite_recue, commandee: l.quantite_commandee, unite: uniteLabel(uniteLigne(l)) })} × {fmt(l.cout_unitaire_prevu)}
+                  </div>
+                </div>
+                <div className="sb-article-row-right">
+                  <span className="sb-article-row-value">{fmt(l.quantite_commandee * l.cout_unitaire_prevu)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          </>
         )}
 
       </div>
@@ -323,142 +491,6 @@ export default function CommandeFournisseurDetailPage() {
         )}
       </div>
 
-      <aside className="sb-split-aside">
-      <div className="sb-card" style={{ marginBottom: 16 }}>
-        <div className="sb-section-title" style={{ fontSize: 13 }}>{t("commandesFournisseurs.recapTitle")}</div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
-          <span style={{ color: "var(--muted)" }}>{t("commandesFournisseurs.colTotalMarchandise")}</span>
-          <span className="sb-mono">{fmt(totalMarchandise)}</span>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
-          <span style={{ color: "var(--muted)" }}>{t("commandesFournisseurs.colTotalFrais")}</span>
-          <span className="sb-mono">{fmt(totalFraisValue)}</span>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
-          <span style={{ color: "var(--muted)" }}>{t("commandesFournisseurs.colTotal")}</span>
-          <span className="sb-mono">{fmt(total)}</span>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
-          <span style={{ color: "var(--muted)" }}>{t("commandesFournisseurs.colPaye")}</span>
-          <span className="sb-mono">{fmt(paye)}</span>
-        </div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, fontWeight: 700, padding: "8px 0 0", borderTop: "1px solid var(--line)", marginTop: 6 }}>
-          <span>{t("commandesFournisseurs.colResteDu")}</span>
-          <span className="sb-mono">{fmt(resteDu)}</span>
-        </div>
-      </div>
-
-      {actionError && <p style={{ fontSize: 12.5, color: "var(--coral)", margin: "0 0 12px" }}>{actionError}</p>}
-
-      {/* Toutes les actions regroupées ici, juste sous le récapitulatif --
-          celles qui portaient avant sur la carte Paiements (enregistrer un
-          paiement/remboursement) rejoignent ce volet. Un bouton non
-          applicable au statut est masqué. "Supprimer le brouillon" et
-          "Annuler" restent séparés visuellement, plus discrets, en bas. */}
-      <div className="sb-detail-actions">
-        {estBrouillon && (
-          <button className="sb-btn sb-btn-primary" onClick={marquerCommandee} disabled={lignes.length === 0}>
-            <CheckCircle2 size={15} /> {t("commandesFournisseurs.marquerCommandee")}
-          </button>
-        )}
-        {peutReceptionner && (
-          <button className="sb-btn sb-btn-primary" onClick={() => router.push(`/achats/nouvelle?commande=${commande.id}`)}>
-            <TruckIcon size={15} /> {t("commandesFournisseurs.receptionner")}
-          </button>
-        )}
-        {peutPayer && (
-          <button className="sb-btn sb-btn-ghost" onClick={() => router.push(`/achats/commandes/${commande.id}/paiement`)}>
-            <Banknote size={15} /> {t("commandesFournisseurs.effectuerPaiement")}
-          </button>
-        )}
-        {peutRembourser && (
-          <button className="sb-btn sb-btn-ghost" onClick={() => router.push(`/achats/commandes/${commande.id}/remboursement`)}>
-            <RotateCcw size={15} /> {t("commandesFournisseurs.effectuerRemboursement")}
-          </button>
-        )}
-        {peutTelecharger && (
-          <button className="sb-btn sb-btn-ghost" onClick={() => setPreviewOpen(true)}>
-            <Download size={15} /> {t("achats.telechargerPdf")}
-          </button>
-        )}
-        {estBrouillon && (
-          <button className="sb-btn sb-btn-ghost sb-detail-actions-destructive" onClick={supprimerBrouillon}>
-            <Trash2 size={15} /> {t("commandesFournisseurs.supprimerBrouillon")}
-          </button>
-        )}
-        {peutAnnuler && (
-          <button className="sb-btn sb-btn-ghost sb-detail-actions-destructive" onClick={annuler}>
-            <XCircle size={15} /> {t("commandesFournisseurs.annuler")}
-          </button>
-        )}
-      </div>
-      </aside>
-
-      <div className="sb-card sb-split-col-1" style={{ marginTop: 20 }}>
-        <div className="sb-section-title" style={{ marginBottom: 10 }}>{t("commandesFournisseurs.paiementsTitle")}</div>
-        {paiements.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandesFournisseurs.aucunPaiement")}</p>
-        ) : (
-          <table className="sb-table sb-table-cards">
-            <thead>
-              <tr>
-                <th>{t("dashboard.colDate")}</th>
-                <th>{t("commandesFournisseurs.colMode")}</th>
-                <th>{t("commandesFournisseurs.colType")}</th>
-                <th>{t("commandesFournisseurs.colMouvement")}</th>
-                <th>{t("commandesFournisseurs.colNote")}</th>
-                <th style={{ textAlign: "right" }}>{t("commandesFournisseurs.colMontant")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paiements.map((p) => (
-                <tr key={p.id}>
-                  <td data-label={t("dashboard.colDate")}>{new Date(p.date_paiement).toLocaleDateString(dateLocale(business?.langue))}</td>
-                  <td data-label={t("commandesFournisseurs.colMode")}>{t(`commandesFournisseurs.mode.${p.mode_paiement}`)}</td>
-                  <td data-label={t("commandesFournisseurs.colType")}>{t(`commandesFournisseurs.typePaiement.${p.type_paiement}`)}</td>
-                  <td data-label={t("commandesFournisseurs.colMouvement")}>
-                    <span className={`sb-badge ${p.sens === "entree" ? "sb-badge-emerald" : "sb-badge-muted"}`}>
-                      {t(p.sens === "entree" ? "commandesFournisseurs.sensRemboursement" : "commandesFournisseurs.sensPaiement")}
-                    </span>
-                  </td>
-                  <td className="sb-nom-tronque" style={{ color: "var(--muted)" }} data-label={t("commandesFournisseurs.colNote")}>{p.note || "—"}</td>
-                  <td className="sb-mono" style={{ textAlign: "right", color: p.sens === "entree" ? "var(--emerald)" : undefined }} data-label={t("commandesFournisseurs.colMontant")}>
-                    {fmt(p.montant)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      <div className="sb-card sb-split-col-1" style={{ marginTop: 16 }}>
-        <div className="sb-section-title" style={{ marginBottom: 10 }}>{t("commandesFournisseurs.receptionsLieesTitle")}</div>
-        {receptions.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandesFournisseurs.aucuneReceptionLiee")}</p>
-        ) : (
-          <table className="sb-table sb-table-cards">
-            <thead>
-              <tr>
-                <th>{t("dashboard.colNumero")}</th>
-                <th>{t("dashboard.colDate")}</th>
-                <th>{t("commandes.colStatut")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {receptions.map((r) => (
-                <tr key={r.id} className="sb-row-clickable" onClick={() => router.push(`/achats/${r.id}`)}>
-                  <td className="sb-mono" data-label={t("dashboard.colNumero")}>{r.numero}</td>
-                  <td data-label={t("dashboard.colDate")}>{new Date(r.date_reception).toLocaleDateString(dateLocale(business?.langue))}</td>
-                  <td data-label={t("commandes.colStatut")}>
-                    <span className={`sb-badge ${STATUT_BADGE_RECEPTION[r.statut] || "sb-badge-amber"}`}>{t(`achats.statut.${r.statut}`)}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
       </div>
 
       <PrintPreviewModal

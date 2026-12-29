@@ -5504,6 +5504,124 @@ deux blocs (client / livraison-paiement) plutôt qu'un pointillé sous
 chaque ligne, cumulé à chaque ligne de deux blocs très resserrés —
 ordinateur inchangé.
 
+### Correction (chevauchements, listes téléphone, détail commande, commandes fournisseurs)
+
+Nouvelle correction de présentation, sans aucun changement de logique
+métier, de calcul, de stock ni de caisse, ni de migration — remplace la
+précédente demande sur les photos d'articles (déjà livrée et fusionnée
+ci-dessus, non concernée par celle-ci).
+
+**Ordinateur : chevauchement du récapitulatif sur le tableau** —
+signalé sur la fiche d'un inventaire (le bloc « Récapitulatif » passait
+par-dessus le tableau, qui dépassait lui-même de sa zone). Cause
+trouvée dans `.sb-split-col-1` (`app/globals.css`) : `minmax(0, 1fr)`
+sur la piste de grille l'empêche de grandir au-delà de sa part, mais
+l'élément qui s'y trouve garde par défaut une largeur minimale
+automatique basée sur le contenu de ses enfants — un `<table>` en
+`table-layout: auto` (valeur par défaut) ne respecte pas vraiment
+`width: 100%` quand son contenu l'exige, et poussait donc sa boîte
+au-delà de la piste, débordant visuellement sur la colonne 2 (peinte
+par-dessus, étant la plus récente dans l'ordre d'empilement). Corrigé en
+ajoutant `min-width: 0` (l'élément peut enfin rétrécir jusqu'à la taille
+de sa piste) et `overflow-x: hidden` (tout débordement résiduel est
+coupé plutôt que visible) à `.sb-split-col-1` ; `overflow-y: visible`
+explicite à côté, pour ne pas laisser le navigateur basculer cet axe sur
+`auto` par effet de bord (une valeur « visible » à côté d'une valeur
+différente sur l'autre axe est recalculée en `auto` par la
+spécification CSS) — aucun menu déroulant ne vit dans cette colonne, le
+risque est nul. Avec `overflow-x: hidden` seul, un nom d'article très
+long sans espace coupait encore le texte n'importe où plutôt
+qu'avec l'ellipse au milieu voulue (`.sb-nom-tronque` ne fait plus rien
+une fois que les 100 % de la colonne se sont eux-mêmes élargis avec le
+contenu) : `table-layout: fixed`, ajouté uniquement sur les tableaux de
+ces pages de détail (`.sb-split-col-1 table.sb-table`, jamais `.sb-table`
+partout, pour ne pas resserrer les tableaux hors de ce contexte), fige
+la largeur des colonnes d'après l'en-tête et rend la troncature
+réellement active — trois de ces tableaux ont reçu une largeur explicite
+sur leur colonne « Article » à cette occasion (`achats/[id]`,
+`inventaire/[id]`, `nouvelle`, qui n'en avaient pas besoin avant). La
+colonne du volet passe au passage de 360px à 300px, plus proche de ce
+qui a été demandé. Neuf écrans utilisent ce motif
+(`.sb-split`) : détail d'une commande, d'une commande fournisseur, d'une
+réception, d'une fiche article/fournisseur/inventaire, fiche commerçant
+(administration) et Nouvelle commande — tous vérifiés à 1024/1280/1440/
+1920px, clair et sombre, aucun autre défaut constaté. Caisse, Dépenses,
+rapports/statistiques, catalogue et abonnement n'utilisent pas ce motif
+(pas de volet récapitulatif fixe) : aucun risque de chevauchement de ce
+type, non concernés.
+
+**Téléphone : retour aux listes en lignes compactes** — les listes
+converties en cartes empilées (`.sb-table-cards`) retrouvent une ligne
+unique par enregistrement (même motif déjà construit pour la liste des
+commandes : visuel à gauche, titre/sous-titre au milieu, montant/pastille
+à droite), sur `clients`, `articles` (uniquement le tableau principal —
+les tableaux « Marge réelle » et « Historique de réapprovisionnement »,
+analytiques et non navigables, gardent leur présentation en cartes),
+`inventaire`, `achats/receptions` et `achats/commandes`. Le tableau
+ordinateur ne change pas (toujours affiché à partir de 681px, seule la
+liste compacte lui est désormais substituée en dessous). Nouvel avatar
+rond à initiales pour une cliente (`.sb-avatar-initiales` — fonction
+partagée `initiales()` dans `lib/format.js`, déjà utilisée par
+`ClientSelect`) : uniquement la couleur d'accent choisie par le
+commerçant (jamais de couleur fixe ni différente d'une cliente à
+l'autre), fond en teinte légère obtenue par mélange avec la couleur de
+carte du thème courant (`color-mix()`, s'adapte donc tout seul au clair
+et au sombre), contour et lettres dans cette même couleur — utilisé sur
+la liste des commandes et celle des clientes. Articles : photo 48px
+(repli comme ailleurs si absente), nom tronqué au milieu, code et
+catégorie en sous-titre, prix puis état du stock coloré à droite.
+Commandes fournisseurs : jusqu'à 3 photos d'articles qui se chevauchent
+légèrement (36px, `.sb-order-row-photo-stack`), tirées des lignes de la
+commande (`articles(image_url)` ajouté à la sélection existante — une
+lecture de plus, aucun calcul touché). Catalogue et Stock, cités dans la
+demande, ne sont pas concernés : Stock n'est qu'un repère de navigation
+vers trois autres écrans (pas de liste), Catalogue est une grille de
+partage client imprimable/WhatsApp avec sa propre présentation, pas une
+liste de navigation.
+
+**Téléphone : détail d'une commande, ancienne configuration** — nouvel
+ordre des cartes : « Cliente » (nom, téléphone, adresse, livraison avec
+ses frais réunis sur une seule valeur, mode de paiement, en lignes
+libellé/valeur — un second rendu dédié au téléphone, le tableau
+ordinateur à deux blocs ne change pas), acomptes juste en dessous dans
+le même bloc ; « Articles » avec, désormais, « Cadeaux offerts » en
+sous-partie de cette même carte plutôt qu'une carte séparée ; puis
+Remise et Commentaire redeviennent deux cartes distinctes (plutôt
+qu'une seule carte à deux sous-parties) ; puis le récapitulatif ; puis
+les retours s'il y en a, déplacés après le récapitulatif dans le DOM
+(`grid-row: 1` sur `.sb-split-aside` l'épingle malgré tout en haut de la
+colonne droite sur ordinateur, quel que soit son ordre dans le code).
+Ordinateur strictement inchangé (deux colonnes, récapitulatif fixe à
+droite, menu Actions qui s'ouvre vers le bas). Le nom de la boutique, en
+haut à gauche sur téléphone (`.sb-brand`), peut désormais se tronquer
+proprement avec des points de suspension plutôt que de risquer de
+chevaucher la cloche/le mode/le menu ☰ à droite — ces trois icônes
+gardent toujours leur place (`flex-shrink: 0`), c'est le nom qui cède.
+
+**Commandes fournisseurs** : la pile de boutons de la fiche détail est
+remplacée par un bouton « Actions » unique (même composant que le
+détail d'une commande client) — Effectuer le paiement, Effectuer un
+remboursement, Recevoir la marchandise en premier selon le statut, puis
+« Historique des paiements et réceptions » (nouveau, voir ci-dessous),
+Télécharger le PDF, et enfin Annuler la commande (ou Supprimer le
+brouillon), séparé et en rouge. Mêmes règles d'accès par statut
+qu'avant, protégé contre le double clic sur les actions qui écrivent en
+base. Les blocs « Historique des paiements » et « Réceptions liées », en
+bas de la fiche, sont retirés — remplacés par une page dédiée
+`/achats/commandes/[id]/historique` (pas une fenêtre flottante), avec
+trois filtres (Tout / Paiements / Réceptions) et une liste chronologique
+unique : chaque paiement affiche date, mode, type, note et montant avec
+l'étiquette « Paiement » ou « Remboursement » (toujours en positif),
+chaque réception affiche son numéro, sa date, son nombre d'articles et
+mène à sa fiche. Les lignes « Articles reçus / commandés » affichent
+désormais une photo (46px), le nom, « quantité reçue / commandée ×
+coût unitaire » et le total à droite sur téléphone (le tableau
+ordinateur, à colonnes séparées, ne change pas) ; les frais annexes
+restent une carte séparée du récapitulatif (déjà le cas) ; le
+récapitulatif et les actions, placés en premier dans le DOM, précèdent
+désormais les articles sur téléphone (épinglés en haut à droite sur
+ordinateur comme avant).
+
 ## Logo Doka (marque de la plateforme)
 
 Différent du logo de boutique (personnalisable par chaque commerçant dans

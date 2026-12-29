@@ -202,9 +202,9 @@ export default function InventaireDetailPage() {
           <thead>
             <tr>
               <th style={{ width: 48 }}></th>
-              <th>{t("articles.colCode")}</th>
-              <th>{t("inventaire.colArticle")}</th>
-              <th>{t("articles.colCategorie")}</th>
+              <th style={{ width: "12%" }}>{t("articles.colCode")}</th>
+              <th style={{ width: "32%" }}>{t("inventaire.colArticle")}</th>
+              <th style={{ width: "16%" }}>{t("articles.colCategorie")}</th>
               <th style={{ textAlign: "right" }}>{t("inventaire.colStockDebut")}</th>
               <th style={{ textAlign: "right" }}>{t("inventaire.colQuantiteComptee")}</th>
               {!estBrouillon && <th style={{ textAlign: "right" }}>{t("inventaire.colEcart")}</th>}

@@ -64,7 +64,7 @@ export default function CommandesFournisseursPage() {
     async function load() {
       let query = supabase
         .from("commandes_fournisseurs")
-        .select("*, fournisseurs(nom), commande_fournisseur_lignes(quantite_commandee, cout_unitaire_prevu), commande_fournisseur_frais(montant)", { count: "exact" })
+        .select("*, fournisseurs(nom), commande_fournisseur_lignes(quantite_commandee, cout_unitaire_prevu, articles(image_url)), commande_fournisseur_frais(montant)", { count: "exact" })
         .eq("business_id", business.id);
       if (statutFiltre !== "tous") query = query.eq("statut", statutFiltre);
       if (fournisseurFiltre !== "tous") query = query.eq("fournisseur_id", fournisseurFiltre);
@@ -127,38 +127,88 @@ export default function CommandesFournisseursPage() {
         {commandes.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandesFournisseurs.aucuneCommande")}</p>
         ) : (
-          <table className="sb-table sb-table-cards">
-            <thead>
-              <tr>
-                <th>{t("dashboard.colNumero")}</th>
-                <th>{t("dashboard.colDate")}</th>
-                <th>{t("achats.colFournisseur")}</th>
-                <th style={{ textAlign: "right" }}>{t("achats.colTotal")}</th>
-                <th>{t("commandesFournisseurs.colStatut")}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <div className="sb-order-table-wrap">
+              <table className="sb-table">
+                <thead>
+                  <tr>
+                    <th>{t("dashboard.colNumero")}</th>
+                    <th>{t("dashboard.colDate")}</th>
+                    <th>{t("achats.colFournisseur")}</th>
+                    <th style={{ textAlign: "right" }}>{t("achats.colTotal")}</th>
+                    <th>{t("commandesFournisseurs.colStatut")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {commandes.map((c) => {
+                    const total = (c.commande_fournisseur_lignes || []).reduce((s, l) => s + l.quantite_commandee * l.cout_unitaire_prevu, 0) + (c.commande_fournisseur_frais || []).reduce((s, f) => s + f.montant, 0);
+                    return (
+                      <tr
+                        key={c.id}
+                        className="sb-row-clickable"
+                        onClick={() => router.push(`/achats/commandes/${c.id}`)}
+                        style={c.statut === "annulee" ? { opacity: 0.55 } : undefined}
+                      >
+                        <td className="sb-mono">{c.numero}</td>
+                        <td>{new Date(c.date_commande).toLocaleDateString(dateLocale(business?.langue))}</td>
+                        <td className="sb-nom-tronque">{c.fournisseurs?.nom || "—"}</td>
+                        <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(total)}</td>
+                        <td>
+                          <span className={`sb-badge ${STATUT_BADGE_CLASS[c.statut]}`}>{t(`commandesFournisseurs.statut.${c.statut}`)}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="sb-order-list">
               {commandes.map((c) => {
-                const total = (c.commande_fournisseur_lignes || []).reduce((s, l) => s + l.quantite_commandee * l.cout_unitaire_prevu, 0) + (c.commande_fournisseur_frais || []).reduce((s, f) => s + f.montant, 0);
+                const lignes = c.commande_fournisseur_lignes || [];
+                const total = lignes.reduce((s, l) => s + l.quantite_commandee * l.cout_unitaire_prevu, 0) + (c.commande_fournisseur_frais || []).reduce((s, f) => s + f.montant, 0);
+                const photos = lignes.filter((l) => l.articles?.image_url).slice(0, 3);
                 return (
-                  <tr
+                  <div
                     key={c.id}
-                    className="sb-row-clickable"
+                    className="sb-order-row"
                     onClick={() => router.push(`/achats/commandes/${c.id}`)}
                     style={c.statut === "annulee" ? { opacity: 0.55 } : undefined}
                   >
-                    <td className="sb-mono" data-label={t("dashboard.colNumero")}>{c.numero}</td>
-                    <td data-label={t("dashboard.colDate")}>{new Date(c.date_commande).toLocaleDateString(dateLocale(business?.langue))}</td>
-                    <td className="sb-nom-tronque" data-label={t("achats.colFournisseur")}>{c.fournisseurs?.nom || "—"}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("achats.colTotal")}>{fmt(total)}</td>
-                    <td data-label={t("commandesFournisseurs.colStatut")}>
-                      <span className={`sb-badge ${STATUT_BADGE_CLASS[c.statut]}`}>{t(`commandesFournisseurs.statut.${c.statut}`)}</span>
-                    </td>
-                  </tr>
+                    <div className="sb-order-row-left">
+                      {photos.length > 0 && (
+                        <div className="sb-order-row-photo-stack">
+                          {photos.map((l, i) => (
+                            <div key={i} className="sb-article-photo sb-article-photo-xs">
+                              <img src={l.articles.image_url} alt="" />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div className="sb-order-row-text">
+                        <span className="sb-order-row-numero">{c.numero}</span>
+                        <span className="sb-order-row-meta">
+                          {c.fournisseurs?.nom || "—"}
+                          {" · "}
+                          {new Date(c.date_commande).toLocaleDateString(dateLocale(business?.langue))}
+                          {" · "}
+                          {lignes.length} {t("achats.colNbArticles")}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="sb-order-row-right">
+                      <span className="sb-order-row-montant">{fmt(total)}</span>
+                      <span className="sb-order-row-badges">
+                        <span className={`sb-badge ${STATUT_BADGE_CLASS[c.statut]}`} style={{ fontSize: 10.5 }}>
+                          {t(`commandesFournisseurs.statut.${c.statut}`)}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
                 );
               })}
-            </tbody>
-          </table>
+            </div>
+          </>
         )}
         <Pagination page={page} totalPages={totalPages} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: totalPages })} />
       </div>

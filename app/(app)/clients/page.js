@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { FileSpreadsheet, Plus, Search } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
-import { fmt as fmtBase } from "@/lib/format";
+import { fmt as fmtBase, initiales } from "@/lib/format";
 import { t as tBase } from "@/lib/i18n";
 import { PAGE_SIZE } from "@/lib/constants";
 import { exportToExcel, dateFichier } from "@/lib/exportExcel";
@@ -170,42 +170,82 @@ export default function ClientsPage() {
         {clients.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("clients.aucunClient")}</p>
         ) : (
-          <table className="sb-table sb-table-cards">
-            <thead>
-              <tr>
-                <th>{t("clients.colNom")}</th>
-                <th>{t("clients.colTelephone")}</th>
-                <th>{t("clients.colAdresse")}</th>
-                <th>{t("clients.colEmail")}</th>
-                <th style={{ textAlign: "right" }}>{t("clients.colCommandes")}</th>
-                <th style={{ textAlign: "right" }}>{t("clients.colTotalAchats")}</th>
-                <th>{t("clients.colStatut")}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            {/* Tableau classique (≥681px) et liste de lignes compactes
+                (≤680px, voir .sb-order-list/.sb-order-row dans
+                globals.css), comme la liste des commandes. */}
+            <div className="sb-order-table-wrap">
+              <table className="sb-table">
+                <thead>
+                  <tr>
+                    <th>{t("clients.colNom")}</th>
+                    <th>{t("clients.colTelephone")}</th>
+                    <th>{t("clients.colAdresse")}</th>
+                    <th>{t("clients.colEmail")}</th>
+                    <th style={{ textAlign: "right" }}>{t("clients.colCommandes")}</th>
+                    <th style={{ textAlign: "right" }}>{t("clients.colTotalAchats")}</th>
+                    <th>{t("clients.colStatut")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {clients.map((c) => {
+                    const s = stats(c.id);
+                    const desactive = c.actif === false;
+                    return (
+                      <tr key={c.id} className="sb-row-clickable" onClick={() => router.push(`/clients/${c.id}`)} style={desactive ? { opacity: 0.55 } : undefined}>
+                        <td className="sb-nom-tronque">{c.nom}</td>
+                        <td className="sb-mono" style={{ color: "var(--muted)" }}>{c.telephone}</td>
+                        <td className="sb-nom-tronque" style={{ color: "var(--muted)" }}>{c.adresse || "—"}</td>
+                        <td className="sb-nom-tronque" style={{ color: "var(--muted)" }}>{c.email || "—"}</td>
+                        <td className="sb-mono" style={{ textAlign: "right" }}>{s.count}</td>
+                        <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(s.total)}</td>
+                        <td>
+                          {desactive ? (
+                            <span className="sb-badge sb-badge-amber">{t("common.badgeDesactive")}</span>
+                          ) : (
+                            <span className="sb-badge sb-badge-emerald">{t("common.badgeActif")}</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="sb-order-list">
               {clients.map((c) => {
                 const s = stats(c.id);
                 const desactive = c.actif === false;
                 return (
-                  <tr key={c.id} className="sb-row-clickable" onClick={() => router.push(`/clients/${c.id}`)}>
-                    <td className="sb-nom-tronque" data-label={t("clients.colNom")}>{c.nom}</td>
-                    <td className="sb-mono" style={{ color: "var(--muted)" }} data-label={t("clients.colTelephone")}>{c.telephone}</td>
-                    <td className="sb-nom-tronque" style={{ color: "var(--muted)" }} data-label={t("clients.colAdresse")}>{c.adresse || "—"}</td>
-                    <td className="sb-nom-tronque" style={{ color: "var(--muted)" }} data-label={t("clients.colEmail")}>{c.email || "—"}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("clients.colCommandes")}>{s.count}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("clients.colTotalAchats")}>{fmt(s.total)}</td>
-                    <td data-label={t("clients.colStatut")}>
-                      {desactive ? (
-                        <span className="sb-badge sb-badge-amber">{t("common.badgeDesactive")}</span>
-                      ) : (
-                        <span className="sb-badge sb-badge-emerald">{t("common.badgeActif")}</span>
-                      )}
-                    </td>
-                  </tr>
+                  <div
+                    key={c.id}
+                    className="sb-order-row"
+                    onClick={() => router.push(`/clients/${c.id}`)}
+                    style={desactive ? { opacity: 0.55 } : undefined}
+                  >
+                    <div className="sb-order-row-left">
+                      <span className="sb-avatar-initiales">{initiales(c.nom)}</span>
+                      <div className="sb-order-row-text">
+                        <span className="sb-order-row-numero">{c.nom}</span>
+                        <span className="sb-order-row-meta">{c.telephone || "—"}</span>
+                      </div>
+                    </div>
+                    <div className="sb-order-row-right">
+                      <span className="sb-order-row-montant">{fmt(s.total)}</span>
+                      <span className="sb-order-row-badges">
+                        {desactive ? (
+                          <span className="sb-badge sb-badge-amber" style={{ fontSize: 10.5 }}>{t("common.badgeDesactive")}</span>
+                        ) : (
+                          <span className="sb-badge sb-badge-emerald" style={{ fontSize: 10.5 }}>{t("common.badgeActif")}</span>
+                        )}
+                      </span>
+                    </div>
+                  </div>
                 );
               })}
-            </tbody>
-          </table>
+            </div>
+          </>
         )}
         <Pagination page={page} totalPages={totalPages} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: totalPages })} />
       </div>

@@ -129,39 +129,73 @@ export default function ReceptionsPage() {
         {receptions.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("achats.aucuneReception")}</p>
         ) : (
-          <table className="sb-table sb-table-cards">
-            <thead>
-              <tr>
-                <th>{t("dashboard.colNumero")}</th>
-                <th>{t("dashboard.colDate")}</th>
-                <th>{t("achats.colFournisseur")}</th>
-                <th style={{ textAlign: "right" }}>{t("achats.colNbArticles")}</th>
-                <th style={{ textAlign: "right" }}>{t("achats.colTotal")}</th>
-                <th>{t("commandes.colStatut")}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <div className="sb-order-table-wrap">
+              <table className="sb-table">
+                <thead>
+                  <tr>
+                    <th>{t("dashboard.colNumero")}</th>
+                    <th>{t("dashboard.colDate")}</th>
+                    <th>{t("achats.colFournisseur")}</th>
+                    <th style={{ textAlign: "right" }}>{t("achats.colNbArticles")}</th>
+                    <th style={{ textAlign: "right" }}>{t("achats.colTotal")}</th>
+                    <th>{t("commandes.colStatut")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {receptions.map((r) => (
+                    <tr
+                      key={r.id}
+                      className="sb-row-clickable"
+                      onClick={() => router.push(`/achats/${r.id}`)}
+                      style={r.statut === "annulee" ? { opacity: 0.55 } : undefined}
+                    >
+                      <td className="sb-mono">{r.numero}</td>
+                      <td>{new Date(r.date_reception).toLocaleDateString(dateLocale(business?.langue))}</td>
+                      <td className="sb-nom-tronque">{r.fournisseur || "—"}</td>
+                      <td className="sb-mono" style={{ textAlign: "right" }}>{(r.reception_lignes || []).length}</td>
+                      <td className="sb-mono" style={{ textAlign: "right" }}>{fmt(totalReception(r))}</td>
+                      <td>
+                        <span className={`sb-badge ${STATUT_BADGE_CLASS[r.statut] || "sb-badge-amber"}`}>
+                          {t(`achats.statut.${r.statut}`)}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="sb-order-list">
               {receptions.map((r) => (
-                <tr
+                <div
                   key={r.id}
-                  className="sb-row-clickable"
+                  className="sb-order-row"
                   onClick={() => router.push(`/achats/${r.id}`)}
                   style={r.statut === "annulee" ? { opacity: 0.55 } : undefined}
                 >
-                  <td className="sb-mono" data-label={t("dashboard.colNumero")}>{r.numero}</td>
-                  <td data-label={t("dashboard.colDate")}>{new Date(r.date_reception).toLocaleDateString(dateLocale(business?.langue))}</td>
-                  <td className="sb-nom-tronque" data-label={t("achats.colFournisseur")}>{r.fournisseur || "—"}</td>
-                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("achats.colNbArticles")}>{(r.reception_lignes || []).length}</td>
-                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("achats.colTotal")}>{fmt(totalReception(r))}</td>
-                  <td data-label={t("commandes.colStatut")}>
-                    <span className={`sb-badge ${STATUT_BADGE_CLASS[r.statut] || "sb-badge-amber"}`}>
-                      {t(`achats.statut.${r.statut}`)}
+                  <div className="sb-order-row-left">
+                    <div className="sb-order-row-text">
+                      <span className="sb-order-row-numero">{r.numero}</span>
+                      <span className="sb-order-row-meta">
+                        {r.fournisseur || "—"}
+                        {" · "}
+                        {new Date(r.date_reception).toLocaleDateString(dateLocale(business?.langue))}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="sb-order-row-right">
+                    <span className="sb-order-row-montant">{fmt(totalReception(r))}</span>
+                    <span className="sb-order-row-badges">
+                      <span className={`sb-badge ${STATUT_BADGE_CLASS[r.statut] || "sb-badge-amber"}`} style={{ fontSize: 10.5 }}>
+                        {t(`achats.statut.${r.statut}`)}
+                      </span>
                     </span>
-                  </td>
-                </tr>
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+          </>
         )}
         <Pagination page={page} totalPages={totalPages} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: totalPages })} />
       </div>

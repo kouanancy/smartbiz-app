@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { FileSpreadsheet, Search } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/AuthProvider";
-import { fmt as fmtBase, dateLocale } from "@/lib/format";
+import { fmt as fmtBase, dateLocale, initiales } from "@/lib/format";
 import { PAGE_SIZE } from "@/lib/constants";
 import { t as tBase } from "@/lib/i18n";
 import { exportToExcel, dateFichier } from "@/lib/exportExcel";
@@ -319,12 +319,15 @@ export default function CommandesPage() {
                     style={c.statut === "annulee" ? { opacity: 0.55 } : undefined}
                   >
                     <div className="sb-order-row-left">
-                      <span className="sb-order-row-numero">{c.numero}</span>
-                      <span className="sb-order-row-meta">
-                        {c.clients?.nom ?? "—"}
-                        {" · "}
-                        {new Date(c.created_at).toLocaleDateString(dateLocale(business?.langue))}
-                      </span>
+                      <span className="sb-avatar-initiales">{initiales(c.clients?.nom)}</span>
+                      <div className="sb-order-row-text">
+                        <span className="sb-order-row-numero">{c.numero}</span>
+                        <span className="sb-order-row-meta">
+                          {c.clients?.nom ?? "—"}
+                          {" · "}
+                          {new Date(c.created_at).toLocaleDateString(dateLocale(business?.langue))}
+                        </span>
+                      </div>
                     </div>
                     <div className="sb-order-row-right">
                       <span className="sb-order-row-montant">{fmt(caNet)}</span>

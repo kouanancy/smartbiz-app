@@ -124,39 +124,75 @@ export default function InventairePage() {
         {inventaires.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("inventaire.aucunInventaire")}</p>
         ) : (
-          <table className="sb-table sb-table-cards">
-            <thead>
-              <tr>
-                <th>{t("dashboard.colNumero")}</th>
-                <th>{t("dashboard.colDate")}</th>
-                <th>{t("inventaire.colPerimetre")}</th>
-                <th style={{ textAlign: "right" }}>{t("inventaire.colNbComptes")}</th>
-                <th style={{ textAlign: "right" }}>{t("inventaire.colNbEcarts")}</th>
-                <th>{t("commandes.colStatut")}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <div className="sb-order-table-wrap">
+              <table className="sb-table">
+                <thead>
+                  <tr>
+                    <th>{t("dashboard.colNumero")}</th>
+                    <th>{t("dashboard.colDate")}</th>
+                    <th>{t("inventaire.colPerimetre")}</th>
+                    <th style={{ textAlign: "right" }}>{t("inventaire.colNbComptes")}</th>
+                    <th style={{ textAlign: "right" }}>{t("inventaire.colNbEcarts")}</th>
+                    <th>{t("commandes.colStatut")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {inventaires.map((inv) => {
+                    const lignes = inv.inventaire_lignes || [];
+                    const nbComptes = lignes.filter((l) => l.quantite_comptee !== null).length;
+                    const nbEcarts = lignes.filter((l) => l.ecart !== null && l.ecart !== 0).length;
+                    return (
+                      <tr key={inv.id} className="sb-row-clickable" onClick={() => router.push(`/inventaire/${inv.id}`)}>
+                        <td className="sb-mono">{inv.numero}</td>
+                        <td>{new Date(inv.date_inventaire).toLocaleDateString(dateLocale(business?.langue))}</td>
+                        <td className="sb-nom-tronque">{libellePerimetre(inv)}</td>
+                        <td className="sb-mono" style={{ textAlign: "right" }}>{nbComptes}</td>
+                        <td className="sb-mono" style={{ textAlign: "right" }}>{inv.statut === "valide" ? nbEcarts : "—"}</td>
+                        <td>
+                          <span className={`sb-badge ${STATUT_BADGE_CLASS[inv.statut] || "sb-badge-amber"}`}>
+                            {t(`inventaire.statut.${inv.statut}`)}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="sb-order-list">
               {inventaires.map((inv) => {
                 const lignes = inv.inventaire_lignes || [];
                 const nbComptes = lignes.filter((l) => l.quantite_comptee !== null).length;
                 const nbEcarts = lignes.filter((l) => l.ecart !== null && l.ecart !== 0).length;
                 return (
-                  <tr key={inv.id} className="sb-row-clickable" onClick={() => router.push(`/inventaire/${inv.id}`)}>
-                    <td className="sb-mono" data-label={t("dashboard.colNumero")}>{inv.numero}</td>
-                    <td data-label={t("dashboard.colDate")}>{new Date(inv.date_inventaire).toLocaleDateString(dateLocale(business?.langue))}</td>
-                    <td className="sb-nom-tronque" data-label={t("inventaire.colPerimetre")}>{libellePerimetre(inv)}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("inventaire.colNbComptes")}>{nbComptes}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("inventaire.colNbEcarts")}>{inv.statut === "valide" ? nbEcarts : "—"}</td>
-                    <td data-label={t("commandes.colStatut")}>
-                      <span className={`sb-badge ${STATUT_BADGE_CLASS[inv.statut] || "sb-badge-amber"}`}>
-                        {t(`inventaire.statut.${inv.statut}`)}
+                  <div key={inv.id} className="sb-order-row" onClick={() => router.push(`/inventaire/${inv.id}`)}>
+                    <div className="sb-order-row-left">
+                      <div className="sb-order-row-text">
+                        <span className="sb-order-row-numero">{inv.numero}</span>
+                        <span className="sb-order-row-meta">
+                          {libellePerimetre(inv)}
+                          {" · "}
+                          {new Date(inv.date_inventaire).toLocaleDateString(dateLocale(business?.langue))}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="sb-order-row-right">
+                      <span className="sb-order-row-montant">
+                        {inv.statut === "valide" ? t("inventaire.colNbEcarts") + " : " + nbEcarts : nbComptes + " " + t("inventaire.colNbComptes")}
                       </span>
-                    </td>
-                  </tr>
+                      <span className="sb-order-row-badges">
+                        <span className={`sb-badge ${STATUT_BADGE_CLASS[inv.statut] || "sb-badge-amber"}`} style={{ fontSize: 10.5 }}>
+                          {t(`inventaire.statut.${inv.statut}`)}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
                 );
               })}
-            </tbody>
-          </table>
+            </div>
+          </>
         )}
         <Pagination page={page} totalPages={totalPages} onChange={setPage} label={t("common.pageSur", { page: page + 1, total: totalPages })} />
       </div>
