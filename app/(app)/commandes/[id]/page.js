@@ -384,6 +384,88 @@ export default function CommandeDetailPage() {
         </div>
       )}
 
+      {/* Ordre des blocs (identique ordinateur/téléphone) : informations
+          de la cliente avant le détail des articles, puis — s'ils
+          s'appliquent — Remise, Commentaire, Acomptes, Retours. */}
+      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
+        {/* Ordinateur (inchangé) : deux blocs côte à côte, chacun son
+            sous-titre. Téléphone : une seule carte « Cliente », une seule
+            liste libellé/valeur (la livraison et ses frais éventuels
+            tiennent sur une seule valeur) — deux rendus du même contenu,
+            jamais une simple transformation CSS (voir .sb-only-desktop/
+            .sb-only-mobile dans globals.css). */}
+        <div className="sb-section-title sb-only-desktop" style={{ fontSize: 13 }}>
+          {t("commandes.livraisonPaiementTitle")}
+        </div>
+        <div className="sb-info-grid sb-only-desktop">
+          <div className="sb-info-grid-block">
+            <h3>{t("receipt.printClient")}</h3>
+            <div>
+              <span>{t("receipt.printNom")}</span>
+              <strong>{commande.clients?.nom ?? "—"}</strong>
+            </div>
+            <div>
+              <span>{t("receipt.printTelephone")}</span>
+              <strong>{commande.clients?.telephone ?? "—"}</strong>
+            </div>
+            <div>
+              <span>{t("receipt.printAdresse")}</span>
+              <strong>{commande.clients?.adresse || "—"}</strong>
+            </div>
+            <div>
+              <span>{t("receipt.printEmail")}</span>
+              <strong>{commande.clients?.email || "—"}</strong>
+            </div>
+          </div>
+          <div className="sb-info-grid-block">
+            <h3>{t("receipt.printLivraisonPaiement")}</h3>
+            <div>
+              <span>{t("receipt.printLivraison")}</span>
+              <strong>{commande.livraison_type === "livraison" ? commande.livraison_zone : t("receipt.recuperationBoutique")}</strong>
+            </div>
+            {commande.livraison_frais > 0 && (
+              <div>
+                <span>{t("receipt.printFraisLivraison")}</span>
+                <strong>{fmt(commande.livraison_frais)}</strong>
+              </div>
+            )}
+            <div>
+              <span>{t("receipt.printPaiement")}</span>
+              <strong>{commande.paiement_mode === "mobile_money" ? commande.paiement_operateur : t("receipt.paiementLivraison")}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div className="sb-section-title sb-only-mobile" style={{ fontSize: 13 }}>
+          {t("commandes.clienteCardTitle")}
+        </div>
+        <div className="sb-info-grid-block sb-only-mobile">
+          <div>
+            <span>{t("receipt.printNom")}</span>
+            <strong>{commande.clients?.nom ?? "—"}</strong>
+          </div>
+          <div>
+            <span>{t("receipt.printTelephone")}</span>
+            <strong>{commande.clients?.telephone ?? "—"}</strong>
+          </div>
+          <div>
+            <span>{t("receipt.printAdresse")}</span>
+            <strong>{commande.clients?.adresse || "—"}</strong>
+          </div>
+          <div>
+            <span>{t("commandes.clienteLivraisonLabel")}</span>
+            <strong>
+              {commande.livraison_type === "livraison" ? commande.livraison_zone : t("receipt.recuperationBoutique")}
+              {commande.livraison_frais > 0 ? ` · ${fmt(commande.livraison_frais)}` : ""}
+            </strong>
+          </div>
+          <div>
+            <span>{t("receipt.printPaiement")}</span>
+            <strong>{commande.paiement_mode === "mobile_money" ? commande.paiement_operateur : t("receipt.paiementLivraison")}</strong>
+          </div>
+        </div>
+      </div>
+
       <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
         <div className="sb-section-title" style={{ fontSize: 13 }}>
           {t("commandes.articlesTitle")}
@@ -525,162 +607,6 @@ export default function CommandeDetailPage() {
       )}
       </div>
 
-      {/* Livraison et paiement : coordonnées du client, mode de livraison
-          et de paiement, puis l'historique des acomptes en simple liste
-          de consultation (aucun bouton ici — "Ajouter un acompte"/
-          "Solder la commande" vivent dans le menu Actions). */}
-      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
-        {/* Ordinateur (inchangé) : deux blocs côte à côte, chacun son
-            sous-titre. Téléphone : une seule carte « Cliente », une seule
-            liste libellé/valeur (la livraison et ses frais éventuels
-            tiennent sur une seule valeur) — deux rendus du même contenu,
-            jamais une simple transformation CSS (voir .sb-only-desktop/
-            .sb-only-mobile dans globals.css). */}
-        <div className="sb-section-title sb-only-desktop" style={{ fontSize: 13 }}>
-          {t("commandes.livraisonPaiementTitle")}
-        </div>
-        <div className="sb-info-grid sb-only-desktop">
-          <div className="sb-info-grid-block">
-            <h3>{t("receipt.printClient")}</h3>
-            <div>
-              <span>{t("receipt.printNom")}</span>
-              <strong>{commande.clients?.nom ?? "—"}</strong>
-            </div>
-            <div>
-              <span>{t("receipt.printTelephone")}</span>
-              <strong>{commande.clients?.telephone ?? "—"}</strong>
-            </div>
-            <div>
-              <span>{t("receipt.printAdresse")}</span>
-              <strong>{commande.clients?.adresse || "—"}</strong>
-            </div>
-            <div>
-              <span>{t("receipt.printEmail")}</span>
-              <strong>{commande.clients?.email || "—"}</strong>
-            </div>
-          </div>
-          <div className="sb-info-grid-block">
-            <h3>{t("receipt.printLivraisonPaiement")}</h3>
-            <div>
-              <span>{t("receipt.printLivraison")}</span>
-              <strong>{commande.livraison_type === "livraison" ? commande.livraison_zone : t("receipt.recuperationBoutique")}</strong>
-            </div>
-            {commande.livraison_frais > 0 && (
-              <div>
-                <span>{t("receipt.printFraisLivraison")}</span>
-                <strong>{fmt(commande.livraison_frais)}</strong>
-              </div>
-            )}
-            <div>
-              <span>{t("receipt.printPaiement")}</span>
-              <strong>{commande.paiement_mode === "mobile_money" ? commande.paiement_operateur : t("receipt.paiementLivraison")}</strong>
-            </div>
-          </div>
-        </div>
-
-        <div className="sb-section-title sb-only-mobile" style={{ fontSize: 13 }}>
-          {t("commandes.clienteCardTitle")}
-        </div>
-        <div className="sb-info-grid-block sb-only-mobile">
-          <div>
-            <span>{t("receipt.printNom")}</span>
-            <strong>{commande.clients?.nom ?? "—"}</strong>
-          </div>
-          <div>
-            <span>{t("receipt.printTelephone")}</span>
-            <strong>{commande.clients?.telephone ?? "—"}</strong>
-          </div>
-          <div>
-            <span>{t("receipt.printAdresse")}</span>
-            <strong>{commande.clients?.adresse || "—"}</strong>
-          </div>
-          <div>
-            <span>{t("commandes.clienteLivraisonLabel")}</span>
-            <strong>
-              {commande.livraison_type === "livraison" ? commande.livraison_zone : t("receipt.recuperationBoutique")}
-              {commande.livraison_frais > 0 ? ` · ${fmt(commande.livraison_frais)}` : ""}
-            </strong>
-          </div>
-          <div>
-            <span>{t("receipt.printPaiement")}</span>
-            <strong>{commande.paiement_mode === "mobile_money" ? commande.paiement_operateur : t("receipt.paiementLivraison")}</strong>
-          </div>
-        </div>
-
-        <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
-          <div className="sb-section-title" style={{ fontSize: 12.5 }}>
-            {t("commandes.acomptesTitle")}
-          </div>
-          {commande.paye_totalite ? (
-            <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandes.payeTotaliteAucunAcompte")}</p>
-          ) : acomptes.length === 0 ? (
-            <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandes.aucunAcompte")}</p>
-          ) : (
-            <table className="sb-table sb-table-cards" style={{ marginBottom: 14 }}>
-              <thead>
-                <tr>
-                  <th>{t("commandes.colAcompteDate")}</th>
-                  <th style={{ textAlign: "right" }}>{t("commandes.colAcompteMontant")}</th>
-                  <th>{t("commandes.colAcompteMode")}</th>
-                  <th>{t("commandes.colAcompteStatut")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {acomptes.map((a) => (
-                  <tr key={a.id}>
-                    <td data-label={t("commandes.colAcompteDate")}>{new Date(a.date_versement).toLocaleDateString(dateLocale(business?.langue))}</td>
-                    <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colAcompteMontant")}>
-                      {fmt(a.montant)}
-                    </td>
-                    <td data-label={t("commandes.colAcompteMode")}>{a.mode_paiement === "especes" ? t("commandes.especes") : t("commandes.mobileMoney")}</td>
-                    <td data-label={t("commandes.colAcompteStatut")}>
-                      <span className={`sb-badge ${a.statut === "verse" ? "sb-badge-emerald" : "sb-badge-coral"}`}>
-                        {a.statut === "verse" ? t("commandes.acompteStatutVerse") : t("commandes.acompteStatutRembourse")}
-                      </span>
-                      {a.statut === "rembourse" && a.rembourse_le && (
-                        <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 3 }}>
-                          {t("commandes.acompteRembourseLe", { date: new Date(a.rembourse_le).toLocaleDateString(dateLocale(business?.langue)) })}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          {aUnAcompte && (
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                fontWeight: 700,
-                fontSize: 14,
-                paddingTop: 10,
-                borderTop: "1px dashed var(--line)",
-                flexWrap: "wrap",
-                gap: 10,
-              }}
-            >
-              <span>{t("commandes.resteAPayerLabel")}</span>
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <strong className="sb-mono" style={{ color: soldee ? "var(--emerald)" : "var(--coral)" }}>
-                  {fmt(resteAPayer)}
-                </strong>
-                {soldee && (
-                  <span className="sb-badge sb-badge-emerald" style={{ fontSize: 10.5 }}>
-                    {t("commandes.commandeSoldee")}
-                  </span>
-                )}
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Remise et Commentaire : deux cartes séparées (ancienne
-          configuration) plutôt que deux sous-parties d'une même carte. */}
       <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
         <div className="sb-section-title" style={{ fontSize: 13 }}>
           {t("commandes.remiseTitle")}
@@ -712,6 +638,81 @@ export default function CommandeDetailPage() {
           </>
         ) : (
           <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>{t("commandes.aucunCommentaire")}</p>
+        )}
+      </div>
+
+      {/* Acomptes : carte à part (aucun bouton ici — "Ajouter un acompte"/
+          "Solder la commande" vivent dans le menu Actions), désormais
+          après Remise/Commentaire plutôt qu'à l'intérieur de la carte
+          Cliente/Livraison et paiement. */}
+      <div className="sb-card sb-split-col-1" style={{ marginBottom: 16 }}>
+        <div className="sb-section-title" style={{ fontSize: 13 }}>
+          {t("commandes.acomptesTitle")}
+        </div>
+        {commande.paye_totalite ? (
+          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandes.payeTotaliteAucunAcompte")}</p>
+        ) : acomptes.length === 0 ? (
+          <p style={{ fontSize: 13, color: "var(--muted)" }}>{t("commandes.aucunAcompte")}</p>
+        ) : (
+          <table className="sb-table sb-table-cards" style={{ marginBottom: 14 }}>
+            <thead>
+              <tr>
+                <th>{t("commandes.colAcompteDate")}</th>
+                <th style={{ textAlign: "right" }}>{t("commandes.colAcompteMontant")}</th>
+                <th>{t("commandes.colAcompteMode")}</th>
+                <th>{t("commandes.colAcompteStatut")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {acomptes.map((a) => (
+                <tr key={a.id}>
+                  <td data-label={t("commandes.colAcompteDate")}>{new Date(a.date_versement).toLocaleDateString(dateLocale(business?.langue))}</td>
+                  <td className="sb-mono" style={{ textAlign: "right" }} data-label={t("commandes.colAcompteMontant")}>
+                    {fmt(a.montant)}
+                  </td>
+                  <td data-label={t("commandes.colAcompteMode")}>{a.mode_paiement === "especes" ? t("commandes.especes") : t("commandes.mobileMoney")}</td>
+                  <td data-label={t("commandes.colAcompteStatut")}>
+                    <span className={`sb-badge ${a.statut === "verse" ? "sb-badge-emerald" : "sb-badge-coral"}`}>
+                      {a.statut === "verse" ? t("commandes.acompteStatutVerse") : t("commandes.acompteStatutRembourse")}
+                    </span>
+                    {a.statut === "rembourse" && a.rembourse_le && (
+                      <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 3 }}>
+                        {t("commandes.acompteRembourseLe", { date: new Date(a.rembourse_le).toLocaleDateString(dateLocale(business?.langue)) })}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {aUnAcompte && (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              fontWeight: 700,
+              fontSize: 14,
+              paddingTop: 10,
+              borderTop: "1px dashed var(--line)",
+              flexWrap: "wrap",
+              gap: 10,
+            }}
+          >
+            <span>{t("commandes.resteAPayerLabel")}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <strong className="sb-mono" style={{ color: soldee ? "var(--emerald)" : "var(--coral)" }}>
+                {fmt(resteAPayer)}
+              </strong>
+              {soldee && (
+                <span className="sb-badge sb-badge-emerald" style={{ fontSize: 10.5 }}>
+                  {t("commandes.commandeSoldee")}
+                </span>
+              )}
+            </span>
+          </div>
         )}
       </div>
 
