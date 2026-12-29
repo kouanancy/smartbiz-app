@@ -5579,24 +5579,35 @@ vers trois autres écrans (pas de liste), Catalogue est une grille de
 partage client imprimable/WhatsApp avec sa propre présentation, pas une
 liste de navigation.
 
-**Téléphone : détail d'une commande, ancienne configuration** — nouvel
-ordre des cartes : « Cliente » (nom, téléphone, adresse, livraison avec
-ses frais réunis sur une seule valeur, mode de paiement, en lignes
-libellé/valeur — un second rendu dédié au téléphone, le tableau
-ordinateur à deux blocs ne change pas), acomptes juste en dessous dans
-le même bloc ; « Articles » avec, désormais, « Cadeaux offerts » en
-sous-partie de cette même carte plutôt qu'une carte séparée ; puis
-Remise et Commentaire redeviennent deux cartes distinctes (plutôt
-qu'une seule carte à deux sous-parties) ; puis le récapitulatif ; puis
-les retours s'il y en a, déplacés après le récapitulatif dans le DOM
-(`grid-row: 1` sur `.sb-split-aside` l'épingle malgré tout en haut de la
-colonne droite sur ordinateur, quel que soit son ordre dans le code).
-Ordinateur strictement inchangé (deux colonnes, récapitulatif fixe à
-droite, menu Actions qui s'ouvre vers le bas). Le nom de la boutique, en
-haut à gauche sur téléphone (`.sb-brand`), peut désormais se tronquer
-proprement avec des points de suspension plutôt que de risquer de
-chevaucher la cloche/le mode/le menu ☰ à droite — ces trois icônes
-gardent toujours leur place (`flex-shrink: 0`), c'est le nom qui cède.
+**Détail d'une commande, même ordre des blocs sur ordinateur et sur
+téléphone** — « Cliente »/« Livraison et paiement » (nom, téléphone,
+adresse, livraison avec ses frais réunis sur une seule valeur sur
+téléphone, mode de paiement — deux sous-blocs côte à côte sur
+ordinateur, une seule liste libellé/valeur sur téléphone, voir
+`.sb-only-desktop`/`.sb-only-mobile`), puis « Articles » avec
+« Cadeaux offerts » en sous-partie de cette même carte (jamais une
+carte séparée), puis Remise, Commentaire et Acomptes — chacun sa propre
+carte, dans cet ordre — puis les retours s'il y en a. Le récapitulatif
+et le bouton Actions restent dans la colonne de droite, fixe pendant le
+défilement sur ordinateur (`grid-row: 1` sur `.sb-split-aside`, qui
+l'épingle en haut de cette colonne quel que soit son ordre réel dans le
+DOM — placé juste avant les retours pour qu'ils restent le dernier bloc
+sur téléphone). Les Acomptes, auparavant une sous-partie de la carte
+Cliente, deviennent une carte à part, après Commentaire : même contenu
+(aucun bouton, « Ajouter un acompte »/« Solder la commande » restent
+dans le menu Actions), seule sa position change. Les huit autres pages à
+deux colonnes ont été vérifiées pour ce même principe (informations de
+la cliente/du fournisseur avant le détail des articles) : réception et
+fiche fournisseur l'appliquaient déjà, Nouvelle commande affiche déjà le
+choix de la cliente avant les articles, commande fournisseur n'a pas ce
+type de bloc (le fournisseur n'apparaît qu'en sous-titre de l'en-tête),
+et la fiche client a ses propres informations dans le volet de droite
+(avec le récapitulatif), pas dans une carte à gauche — aucun changement
+nécessaire sur ces huit écrans. Le nom de la boutique, en haut à gauche
+sur téléphone (`.sb-brand`), peut désormais se tronquer proprement avec
+des points de suspension plutôt que de risquer de chevaucher la
+cloche/le mode/le menu ☰ à droite — ces trois icônes gardent toujours
+leur place (`flex-shrink: 0`), c'est le nom qui cède.
 
 **Commandes fournisseurs** : la pile de boutons de la fiche détail est
 remplacée par un bouton « Actions » unique (même composant que le
